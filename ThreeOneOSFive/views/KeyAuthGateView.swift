@@ -45,9 +45,9 @@ struct KeyAuthGateView: View {
                         }
                     }
                     .frame(width: 78, height: 78)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(Circle())
                     .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        Circle()
                             .strokeBorder(Color(red: 0.110, green: 0.341, blue: 0.227), lineWidth: 1.5)
                     )
 
@@ -92,7 +92,7 @@ struct KeyAuthGateView: View {
                                     copiedToast = false
                                 }
                             } label: {
-                                Text(copiedToast ? "Đã copy" : "Copy UDID")
+                                Text(copiedToast ? "คัดลอกแล้ว" : "คัดลอก UDID")
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(Color(red: 0.027, green: 0.043, blue: 0.035))
                                     .padding(.horizontal, 10)

@@ -4,7 +4,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var appState: AppState
-    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.vietnamese.rawValue
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = false
@@ -188,7 +188,7 @@ struct SettingsView: View {
                         url: "https://github.com/YangJiiii/3105"
                     )
                     creditsRow(
-                        name: "Cộng Đồng IOSVN",
+                        name: "ชุมชน IOSVN",
                         role: language.text("social.iosvn_role"),
                         url: "https://t.me/ioscrackvn"
                     )

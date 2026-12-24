@@ -11,10 +11,10 @@ struct AOVPatchTarget: Identifiable, Hashable {
     let payloadFilename: String
 
     static let aovVN = AOVPatchTarget(
-        id: "com.garena.game.kgvn",
-        badge: "VN",
+        id: "com.garena.game.kgth",
+        badge: "TH",
         nameKey: "patch_hack.game_aov_vn",
-        bundleID: "com.garena.game.kgvn",
+        bundleID: "com.garena.game.kgth",
         payloadResource: "CoreAssets",
         payloadExtension: "dat",
         payloadFilename: "HeroSkin_1.bytes"
@@ -116,10 +116,10 @@ enum AOVPatchService {
     ) async -> AOVOnlinePasswordCheckResult {
         let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return .invalid("Vui lòng nhập mật khẩu Update Online.")
+            return .invalid("กรุณากรอกรหัสผ่านอัปเดตออนไลน์")
         }
         guard let url = URL(string: onlinePasswordCheckURLString) else {
-            return .networkError("URL kiểm tra mật khẩu không hợp lệ.")
+            return .networkError("ลิงก์ตรวจสอบรหัสผ่านไม่ถูกต้อง")
         }
 
         var request = URLRequest(url: url)
@@ -132,10 +132,10 @@ enum AOVPatchService {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<500).contains(http.statusCode) else {
-                return .networkError("Không thể kết nối máy chủ xác thực mật khẩu.")
+                return .networkError("เชื่อมต่อเซิร์ฟเวอร์ตรวจสอบรหัสผ่านไม่ได้")
             }
             guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return .networkError("Phản hồi máy chủ không hợp lệ.")
+                return .networkError("เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง")
             }
             let valid = (json["valid"] as? Bool) ?? false
             let msg = (json["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -144,11 +144,11 @@ enum AOVPatchService {
             }
             return .invalid(
                 msg.isEmpty
-                    ? "Mật khẩu không đúng! Vui lòng xem lại MK Update Online ADM thông báo trên nhóm."
+                    ? "รหัสผ่านไม่ถูกต้อง"
                     : msg
             )
         } catch {
-            return .networkError("Lỗi kết nối máy chủ xác thực: \(error.localizedDescription)")
+            return .networkError("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: \(error.localizedDescription)")
         }
     }
 

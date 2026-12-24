@@ -668,8 +668,8 @@
 "wallpaper.package_details" = "Package Details";
 "wallpaper.package_files" = "%lld files";
 
-"patch_hack.title" = "Menu BIGCHANG";
-"patch_hack.subtitle" = "Developed by https://t.me/BIGKER1";
+"patch_hack.title" = "KNS";
+"patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "Ready";
 "patch_hack.status_scanning" = "Scanning";
 "patch_hack.status_working" = "Working";
@@ -678,7 +678,7 @@
 "patch_hack.open_3105_hub" = "Open Full 3105 Hub";
 "patch_hack.targets" = "Targets";
 "patch_hack.selected_summary" = "Selected %lld / %lld";
-"patch_hack.game_aov_vn" = "Liên Quân Mobile VN";
+"patch_hack.game_aov_vn" = "RoV";
 "patch_hack.target_applied" = "Active";
 "patch_hack.target_not_detected" = "Game not detected";
 "patch_hack.loading_patch" = "Patching...";
@@ -703,7 +703,7 @@
 "patch_hack.info_step_2" = "Patch installs the AOV ESP menu; Revert restores original files.";
 "patch_hack.info_step_3" = "Only installed games can be patched.";
 "patch_hack.apply_success_title" = "Patch Successful!";
-"patch_hack.apply_success_message" = "Menu BIGCHANG is ready for Liên Quân Mobile VN.";
+"patch_hack.apply_success_message" = "KNS is ready for RoV.";
 "patch_hack.apply_failed_title" = "Patch Failed";
 "patch_hack.restore_success_title" = "Revert Complete!";
 "patch_hack.restore_success_message" = "Original game data has been restored.";

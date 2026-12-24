@@ -464,7 +464,7 @@ final class PackageRepositoryStore: ObservableObject {
             author: "@mightycooldude12",
             version: "1.0.0",
             summary: "Decoding...",
-            details: "Decoding...\n\nNguồn: SerStars/Nugget-Wallpapers (GPL-3.0).",
+            details: "กำลังถอดรหัส...\n\nแหล่งที่มา: SerStars/Nugget-Wallpapers (GPL-3.0).",
             category: "Wallpaper",
             tags: ["Wallpaper", "Custom"],
             publishedAt: nil,
@@ -484,7 +484,7 @@ final class PackageRepositoryStore: ObservableObject {
         repositories[source.id] = PackageRepository(
             identifier: "com.yangjiii.3105",
             name: "3105 Repository",
-            summary: "Nguồn chính thức cho tweak và wallpaper của 3105.",
+            summary: "แหล่งทางการสำหรับแพตช์และวอลเปเปอร์ของ 3105",
             iconURL: nil,
             sourceURL: sourceURL,
             packages: [package]

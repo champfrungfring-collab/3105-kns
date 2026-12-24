@@ -8,12 +8,20 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case simplifiedChinese = "zh-Hans"
 
     var id: String { rawValue }
-    var locale: Locale { Locale(identifier: rawValue) }
+    var locale: Locale { Locale(identifier: self == .vietnamese ? "th" : rawValue) }
+
+    static func applyThaiDefaultIfNeeded() {
+        let flag = "kns.language.thai.v1"
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: flag) else { return }
+        defaults.set(AppLanguage.vietnamese.rawValue, forKey: storageKey)
+        defaults.set(true, forKey: flag)
+    }
 
     var displayName: String {
         switch self {
         case .english: return "English"
-        case .vietnamese: return "Tiếng Việt"
+        case .vietnamese: return "ไทย"
         case .simplifiedChinese: return "简体中文"
         }
     }
@@ -36,7 +44,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 }
 
 private struct AppLanguageEnvironmentKey: EnvironmentKey {
-    static let defaultValue = AppLanguage.english
+    static let defaultValue = AppLanguage.vietnamese
 }
 
 extension EnvironmentValues {

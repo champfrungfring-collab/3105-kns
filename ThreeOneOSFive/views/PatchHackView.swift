@@ -24,7 +24,7 @@ struct PatchHackView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var keyAuth: KeyAuthManager
     @EnvironmentObject private var appState: AppState
-    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.vietnamese.rawValue
     @AppStorage(AOVPatchService.onlineUpdateEnabledKey) private var onlineUpdateEnabled = false
 
     @State private var selectedTargetIDs: Set<String> = [AOVPatchTarget.aovVN.id]
@@ -81,7 +81,7 @@ struct PatchHackView: View {
             return language.text("patch_hack.status_working")
         }
         if appState.kernelExploitRunning {
-            return "Đang khởi tạo..."
+            return "กำลังเริ่มระบบ..."
         }
         if isScanning {
             return language.text("patch_hack.status_scanning")
@@ -90,7 +90,7 @@ struct PatchHackView: View {
             return language.text("settings.unsupported")
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
-            return "Lỗi khởi tạo"
+            return "เริ่มระบบไม่สำเร็จ"
         }
         if inspection.isApplied {
             return language.text("patch_hack.status_patched")
@@ -178,12 +178,12 @@ struct PatchHackView: View {
                 Image(systemName: "key.fill")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(PatchHackPalette.neon)
-                Text("Bản quyền Key")
+                Text("ลิขสิทธิ์คีย์")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(PatchHackPalette.textPrimary)
                 Spacer()
                 if !keyAuth.keyExpire.isEmpty {
-                    Text("HSD: \(keyAuth.keyExpire)")
+                    Text("หมดอายุ: \(keyAuth.keyExpire)")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(PatchHackPalette.neon)
                         .padding(.horizontal, 8)
@@ -197,7 +197,7 @@ struct PatchHackView: View {
             }
 
             HStack(spacing: 8) {
-                Text(keyAuth.deviceKey.isEmpty ? "Đã xác thực" : keyAuth.deviceKey)
+                Text(keyAuth.deviceKey.isEmpty ? "ยืนยันแล้ว" : keyAuth.deviceKey)
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(PatchHackPalette.textMuted)
                     .lineLimit(1)
@@ -208,11 +208,11 @@ struct PatchHackView: View {
                 Button {
                     keyAuth.copyKey()
                     overlay = .info(
-                        title: "Đã sao chép Key",
-                        message: keyAuth.deviceKey.isEmpty ? "Đã copy Key vào bộ nhớ tạm." : keyAuth.deviceKey
+                        title: "คัดลอกคีย์แล้ว",
+                        message: keyAuth.deviceKey.isEmpty ? "คัดลอกคีย์ไปยังคลิปบอร์ดแล้ว" : keyAuth.deviceKey
                     )
                 } label: {
-                    Text("Copy Key")
+                    Text("คัดลอกคีย์")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(PatchHackPalette.neon)
                         .padding(.horizontal, 10)
@@ -227,7 +227,7 @@ struct PatchHackView: View {
                 Button {
                     keyAuth.logoutKey()
                 } label: {
-                    Text("Đổi Key")
+                    Text("เปลี่ยนคีย์")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(PatchHackPalette.restoreText)
                         .padding(.horizontal, 10)
@@ -375,10 +375,10 @@ struct PatchHackView: View {
         VStack(spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    Circle()
                         .fill(PatchHackPalette.neonDim)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            Circle()
                                 .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
                         )
                     if let customIcon = heroBrandImage {
@@ -386,10 +386,10 @@ struct PatchHackView: View {
                             .resizable()
                             .scaledToFill()
                             .frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .clipShape(Circle())
                     } else {
                         AppLogo(size: 46)
-                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            .clipShape(Circle())
                     }
                 }
                 .frame(width: 60, height: 60)
@@ -1043,7 +1043,7 @@ struct PatchHackView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "doc.text.magnifyingglass")
                                     .font(.subheadline.weight(.bold))
-                                Text("Xem Nhật ký (Logs)")
+                                Text("ดูบันทึก")
                                     .font(.subheadline.weight(.bold))
                             }
                             .foregroundStyle(PatchHackPalette.neon)
@@ -1166,12 +1166,12 @@ struct PatchHackView: View {
                 }
 
                 VStack(spacing: 6) {
-                    Text("Mở khóa Update Online")
+                    Text("ปลดล็อกอัปเดตออนไลน์")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(PatchHackPalette.textPrimary)
                         .multilineTextAlignment(.center)
 
-                    Text("MK Update Online sẽ được ADM cung cấp TB trên nhóm.")
+                    Text("รหัสผ่านอัปเดตออนไลน์ดูได้จากแอดมิน")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(PatchHackPalette.warnAmber)
                         .multilineTextAlignment(.center)
@@ -1190,7 +1190,7 @@ struct PatchHackView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    TextField("Nhập mật khẩu Update Online...", text: $onlinePasswordInput)
+                    TextField("กรอกรหัสผ่านอัปเดตออนไลน์...", text: $onlinePasswordInput)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
                         .submitLabel(.done)
@@ -1226,7 +1226,7 @@ struct PatchHackView: View {
                     Button {
                         showOnlinePasswordModal = false
                     } label: {
-                        Text("Hủy")
+                        Text("ยกเลิก")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(PatchHackPalette.textMuted)
                             .frame(maxWidth: .infinity)
@@ -1252,7 +1252,7 @@ struct PatchHackView: View {
                                     .controlSize(.small)
                                     .tint(Color(red: 0.015, green: 0.08, blue: 0.04))
                             }
-                            Text(isVerifyingOnlinePassword ? "Đang kiểm tra..." : "Xác nhận")
+                            Text(isVerifyingOnlinePassword ? "กำลังตรวจสอบ..." : "ยืนยัน")
                                 .font(.subheadline.weight(.bold))
                         }
                         .foregroundStyle(Color(red: 0.015, green: 0.08, blue: 0.04))
@@ -1290,7 +1290,7 @@ struct PatchHackView: View {
         guard !isVerifyingOnlinePassword else { return }
         let entered = onlinePasswordInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !entered.isEmpty else {
-            onlinePasswordError = "Vui lòng nhập mật khẩu Update Online."
+            onlinePasswordError = "กรุณากรอกรหัสผ่านอัปเดตออนไลน์"
             return
         }
         isVerifyingOnlinePassword = true
@@ -1346,10 +1346,10 @@ struct PatchHackView: View {
     @MainActor
     private func waitForSystemReadyIfNeeded() async -> String? {
         if !appState.isSupported {
-            return "Phiên bản \(appState.unsupportedMessage ?? AppInfo.osVersion) hiện chưa được hỗ trợ."
+            return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
         if appState.kernelExploitRunning {
-            overlay = .loading("Đang khởi tạo quyền hệ thống...\nVui lòng giữ màn hình mở")
+            overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
             let maxTicks = 180 // 45s timeout (250ms per tick)
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
@@ -1357,11 +1357,11 @@ struct PatchHackView: View {
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                return "Tiến trình khởi tạo quá thời gian phản hồi (45s). Hãy thoát hẳn ứng dụng khỏi đa nhiệm rồi mở lại."
+                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
-            return "Khởi tạo quyền truy cập thất bại trên thiết bị này. Hãy tắt hẳn ứng dụng khỏi đa nhiệm rồi thử mở lại."
+            return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
         }
         return nil
     }
