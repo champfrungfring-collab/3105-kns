@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import SwiftUI
 import UIKit
 
@@ -6,6 +7,8 @@ import UIKit
 final class KeyAuthManager: ObservableObject {
     static let apiBase = AOVPatchService.knsSourceBaseURL
     private static let savedKeyName = "kns.license.key.v1"
+    private static let savedDeviceName = "kns.license.device.v1"
+    private static let keychainService = "kns.license"
 
     @Published var isAuthorized = false
     @Published var isLoading = false
@@ -22,13 +25,13 @@ final class KeyAuthManager: ObservableObject {
         guard !hasStarted, !isAuthorized else { return }
         hasStarted = true
         refreshDeviceID()
-        let saved = UserDefaults.standard.string(forKey: Self.savedKeyName) ?? ""
+        let saved = loadSavedKey()
         keyInput = saved
-        if saved.isEmpty {
-            statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+        if !saved.isEmpty {
+            activate(saved)
             return
         }
-        activate(saved)
+        resumeRememberedDevice()
     }
 
     func retryVerification() {
@@ -88,11 +91,7 @@ final class KeyAuthManager: ObservableObject {
                     self.statusText = message.isEmpty ? "คีย์ใช้ไม่ได้" : message
                     return
                 }
-                UserDefaults.standard.set(key, forKey: Self.savedKeyName)
-                self.deviceKey = key
-                self.keyInput = key
-                self.keyExpire = (json["expire_at"] as? String) ?? ""
-                self.isAuthorized = true
+                self.remember(key: key, expireAt: (json["expire_at"] as? String) ?? "")
                 self.statusText = "เปิดใช้คีย์สำเร็จ"
             }
         }.resume()
@@ -113,7 +112,7 @@ final class KeyAuthManager: ObservableObject {
     }
 
     func logoutKey() {
-        UserDefaults.standard.removeObject(forKey: Self.savedKeyName)
+        clearSavedKey()
         deviceKey = ""
         keyExpire = ""
         keyInput = ""
@@ -122,9 +121,120 @@ final class KeyAuthManager: ObservableObject {
         statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
     }
 
-    private func refreshDeviceID() {
-        if let vendor = UIDevice.current.identifierForVendor?.uuidString, !vendor.isEmpty {
-            deviceUDID = vendor
+    private func resumeRememberedDevice() {
+        guard !deviceUDID.isEmpty else {
+            statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+            return
         }
+        isLoading = true
+        statusText = "กำลังตรวจเครื่องที่จำไว้..."
+        var parts = URLComponents(string: Self.apiBase + "/api/status")
+        parts?.queryItems = [URLQueryItem(name: "udid", value: deviceUDID)]
+        guard let url = parts?.url else {
+            isLoading = false
+            statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+            return
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 8
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isLoading = false
+                guard error == nil,
+                      let data,
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      (json["udid_status"] as? String) == "approved",
+                      let key = (json["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !key.isEmpty else {
+                    self.statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+                    return
+                }
+                self.remember(key: key, expireAt: (json["expire_at"] as? String) ?? "")
+                self.statusText = "จำเครื่องนี้ไว้แล้ว"
+            }
+        }.resume()
+    }
+
+    private func remember(key: String, expireAt: String) {
+        saveKey(key)
+        deviceKey = key
+        keyInput = key
+        keyExpire = expireAt
+        isAuthorized = true
+    }
+
+    private func refreshDeviceID() {
+        if let saved = readKeychain(Self.savedDeviceName), !saved.isEmpty {
+            deviceUDID = saved
+            return
+        }
+        let vendor = UIDevice.current.identifierForVendor?.uuidString.lowercased() ?? ""
+        let generated = vendor.isEmpty ? UUID().uuidString.lowercased() : vendor
+        writeKeychain(Self.savedDeviceName, generated)
+        deviceUDID = generated
+    }
+
+    private func loadSavedKey() -> String {
+        if let saved = readKeychain(Self.savedKeyName), !saved.isEmpty {
+            return saved
+        }
+        let legacy = UserDefaults.standard.string(forKey: Self.savedKeyName) ?? ""
+        if !legacy.isEmpty {
+            saveKey(legacy)
+        }
+        return legacy
+    }
+
+    private func saveKey(_ key: String) {
+        writeKeychain(Self.savedKeyName, key)
+        UserDefaults.standard.set(key, forKey: Self.savedKeyName)
+    }
+
+    private func clearSavedKey() {
+        deleteKeychain(Self.savedKeyName)
+        UserDefaults.standard.removeObject(forKey: Self.savedKeyName)
+    }
+
+    private func readKeychain(_ account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func writeKeychain(_ account: String, _ value: String) {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: account,
+        ]
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let updated = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if updated == errSecSuccess { return }
+        var item = query
+        attributes.forEach { item[$0.key] = $0.value }
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    private func deleteKeychain(_ account: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.keychainService,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 }
