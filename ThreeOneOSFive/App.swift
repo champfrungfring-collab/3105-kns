@@ -3,6 +3,7 @@ import UIKit
 
 @main
 struct ThreeOneOSFiveApp: App {
+    @StateObject private var keyAuth = KeyAuthManager()
     @StateObject private var appState = AppState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
@@ -27,51 +28,63 @@ struct ThreeOneOSFiveApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ContentView()
-                    .environmentObject(appState)
-                    .environmentObject(patchDraftCoordinator)
-                    .environmentObject(fileOperationCoordinator)
-                    .environmentObject(patchStore)
-                    .environmentObject(repositoryStore)
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .opacity(showOnboarding ? 0 : 1)
-                    .allowsHitTesting(!showOnboarding)
+                if keyAuth.isAuthorized {
+                    ContentView()
+                        .environmentObject(keyAuth)
+                        .environmentObject(appState)
+                        .environmentObject(patchDraftCoordinator)
+                        .environmentObject(fileOperationCoordinator)
+                        .environmentObject(patchStore)
+                        .environmentObject(repositoryStore)
+                        .environment(\.appLanguage, language)
+                        .environment(\.locale, language.locale)
+                        .opacity(showOnboarding ? 0 : 1)
+                        .allowsHitTesting(!showOnboarding)
 
-                if showOnboarding {
-                    OnboardingView {
-                        OnboardingStore.markCompleted()
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
-                            showOnboarding = false
+                    if showOnboarding {
+                        OnboardingView {
+                            OnboardingStore.markCompleted()
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
+                                showOnboarding = false
+                            }
+                            appState.detectSupport()
                         }
-                        appState.detectSupport()
+                        .environment(\.appLanguage, language)
+                        .environment(\.locale, language.locale)
+                        .transition(
+                            reduceMotion
+                                ? .opacity
+                                : .opacity.combined(with: .scale(scale: 0.98))
+                        )
+                        .zIndex(1)
                     }
-                    .environment(\.appLanguage, language)
-                    .environment(\.locale, language.locale)
-                    .transition(
-                        reduceMotion
-                            ? .opacity
-                            : .opacity.combined(with: .scale(scale: 0.98))
-                    )
-                    .zIndex(1)
+                } else {
+                    KeyAuthGateView(keyAuth: keyAuth)
+                        .zIndex(10)
                 }
             }
-            .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
+            .displayIdentityAttribution(isPresented: $showAttribution, enabled: keyAuth.isAuthorized && !showOnboarding)
             .preferredColorScheme(.dark)
             .tint(AppTheme.accent)
             .sheet(isPresented: $showAttribution) {
                 DisplayAttributionSheet()
             }
             .onAppear {
-                if !showOnboarding {
+                if keyAuth.isAuthorized && !showOnboarding {
+                    appState.detectSupport()
+                }
+            }
+            .onChange(of: keyAuth.isAuthorized) { authorized in
+                if authorized && !showOnboarding {
                     appState.detectSupport()
                 }
             }
             .onChange(of: scenePhase) { phase in
-                guard phase == .active, !showOnboarding else { return }
+                guard phase == .active, keyAuth.isAuthorized, !showOnboarding else { return }
                 appState.detectSupport()
             }
             .onOpenURL { url in
+                guard keyAuth.isAuthorized else { return }
                 patchDraftCoordinator.presentImport(url)
             }
         }

@@ -53,6 +53,12 @@ enum AOVOnlineSyncResult: Equatable {
     case failed(String, fallback: AOVOnlineUpdateStatus)
 }
 
+enum AOVOnlinePasswordCheckResult: Equatable {
+    case valid
+    case invalid(String)
+    case networkError(String)
+}
+
 enum AOVPatchError: Error {
     case bundledPayloadMissing(String)
     case gameNotInstalled(String)
@@ -81,14 +87,17 @@ enum AOVPatchError: Error {
 
 enum AOVPatchService {
     static let projectID = UUID(uuidString: "A0F1F1C5-3105-4A07-9C2E-000000000001")!
-    static let onlineUpdateEnabledKey = "aov_patch.online_update_enabled.v1"
+    static let onlineUpdateEnabledKey = "aov_patch.online_update_enabled.v2"
+    static let knsSourceBaseURL = "https://knstest.knsx.xyz"
+    static let onlinePasswordCheckURLString =
+        knsSourceBaseURL + "/api/check-online-pw"
     private static let maximumSearchDepth = 10
 
-    private static let onlineCommitsURL = URL(
-        string: "https://api.github.com/repos/TuanAnhCao/3105-Obsidian/commits?path=ThreeOneOSFive/CoreAssets.dat&per_page=1"
+    private static let onlineLatestURL = URL(
+        string: knsSourceBaseURL + "/api/source/latest"
     )!
     private static let onlineRawBaseURLString =
-        "https://raw.githubusercontent.com/TuanAnhCao/3105-Obsidian/main/ThreeOneOSFive/CoreAssets.dat"
+        knsSourceBaseURL + "/source/CoreAssets.dat"
 
     private static let cachedCommitKey = "aov_patch.online.commit_sha.v1"
     private static let cachedETagKey = "aov_patch.online.etag.v1"
@@ -98,10 +107,49 @@ enum AOVPatchService {
     private static let lastCheckedAtKey = "aov_patch.online.last_checked_at.v1"
 
     static var isOnlineUpdateEnabled: Bool {
-        if UserDefaults.standard.object(forKey: onlineUpdateEnabledKey) == nil {
-            return true
+        UserDefaults.standard.bool(forKey: onlineUpdateEnabledKey)
+    }
+
+    static func verifyOnlineUpdatePassword(
+        _ password: String,
+        timeout: TimeInterval = 8.0
+    ) async -> AOVOnlinePasswordCheckResult {
+        let trimmed = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return .invalid("Vui lòng nhập mật khẩu Update Online.")
         }
-        return UserDefaults.standard.bool(forKey: onlineUpdateEnabledKey)
+        guard let url = URL(string: onlinePasswordCheckURLString) else {
+            return .networkError("URL kiểm tra mật khẩu không hợp lệ.")
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = timeout
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["pw": trimmed])
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<500).contains(http.statusCode) else {
+                return .networkError("Không thể kết nối máy chủ xác thực mật khẩu.")
+            }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return .networkError("Phản hồi máy chủ không hợp lệ.")
+            }
+            let valid = (json["valid"] as? Bool) ?? false
+            let msg = (json["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if valid {
+                return .valid
+            }
+            return .invalid(
+                msg.isEmpty
+                    ? "Mật khẩu không đúng! Vui lòng xem lại MK Update Online ADM thông báo trên nhóm."
+                    : msg
+            )
+        } catch {
+            return .networkError("Lỗi kết nối máy chủ xác thực: \(error.localizedDescription)")
+        }
     }
 
     static func currentPayloadStatus(target: AOVPatchTarget = .aovVN) -> AOVOnlineUpdateStatus {
@@ -442,15 +490,12 @@ enum AOVPatchService {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private struct GitHubCommitEntry: Decodable {
-        struct CommitBody: Decodable {
-            struct Committer: Decodable {
-                let date: String?
-            }
-            let committer: Committer?
-        }
-        let sha: String
-        let commit: CommitBody?
+    private struct SourceLatest: Decodable {
+        let ok: Bool?
+        let version: String?
+        let sha256: String?
+        let url: String?
+        let updated_at: String?
     }
 
     fileprivate static func performOnlineSync(
@@ -467,33 +512,28 @@ enum AOVPatchService {
         let defaults = UserDefaults.standard
         let bundledSHA = (try? bundledPlainSHA256(target: target)) ?? ""
 
-        // Step 1: Query latest commit touching ThreeOneOSFive/CoreAssets.dat (avoids Fastly CDN 5m lag)
-        var commitInfo: (sha: String, date: Date?)?
+        var latest: SourceLatest?
         do {
             var metaReq = URLRequest(
-                url: onlineCommitsURL,
+                url: onlineLatestURL,
                 cachePolicy: .reloadIgnoringLocalCacheData,
                 timeoutInterval: min(timeout, 5.0)
             )
-            metaReq.setValue("3105-Obsidian", forHTTPHeaderField: "User-Agent")
-            metaReq.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            metaReq.setValue("3105-KNS", forHTTPHeaderField: "User-Agent")
             let (metaData, metaResp) = try await URLSession.shared.data(for: metaReq)
-            if let http = metaResp as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-               let entries = try? JSONDecoder().decode([GitHubCommitEntry].self, from: metaData),
-               let latest = entries.first,
-               !latest.sha.isEmpty {
-                let parsedDate = latest.commit?.committer?.date.flatMap {
-                    ISO8601DateFormatter().date(from: $0)
-                }
-                commitInfo = (latest.sha, parsedDate)
+            if let http = metaResp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+                latest = try? JSONDecoder().decode(SourceLatest.self, from: metaData)
             }
         } catch {
-            // Fall through to direct raw ETag check
+            return .failed(error.localizedDescription, fallback: current)
         }
 
-        if let commitInfo,
-           let recordedCommit = defaults.string(forKey: cachedCommitKey),
-           recordedCommit == commitInfo.sha {
+        guard let latest, latest.ok == true, let version = latest.version, !version.isEmpty else {
+            return .failed("Source API ไม่พร้อม", fallback: current)
+        }
+
+        if let recorded = defaults.string(forKey: cachedCommitKey),
+           recorded == version {
             let hasValidCache = current.source == .cachedOnline || !bundledSHA.isEmpty
             if hasValidCache {
                 defaults.set(Date(), forKey: lastCheckedAtKey)
@@ -501,26 +541,14 @@ enum AOVPatchService {
             }
         }
 
-        // Step 2: Download CoreAssets.dat (commit-pinned if commitInfo known, else main + ETag/cache-buster)
-        let downloadURL: URL
-        if let commitInfo {
-            downloadURL = URL(
-                string: "https://raw.githubusercontent.com/TuanAnhCao/3105-Obsidian/\(commitInfo.sha)/ThreeOneOSFive/CoreAssets.dat"
-            ) ?? URL(string: onlineRawBaseURLString)!
-        } else if force {
-            let ts = Int(Date().timeIntervalSince1970)
-            downloadURL = URL(string: "\(onlineRawBaseURLString)?cb=\(ts)")!
-        } else {
-            downloadURL = URL(string: onlineRawBaseURLString)!
-        }
-
+        let downloadURL = URL(string: latest.url ?? onlineRawBaseURLString) ?? URL(string: onlineRawBaseURLString)!
         var dlReq = URLRequest(
             url: downloadURL,
             cachePolicy: .reloadIgnoringLocalCacheData,
             timeoutInterval: max(timeout, 12.0)
         )
-        dlReq.setValue("3105-Obsidian", forHTTPHeaderField: "User-Agent")
-        if commitInfo == nil && !force, let etag = defaults.string(forKey: cachedETagKey) {
+        dlReq.setValue("3105-KNS", forHTTPHeaderField: "User-Agent")
+        if !force, let etag = defaults.string(forKey: cachedETagKey) {
             dlReq.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
 
@@ -544,18 +572,14 @@ enum AOVPatchService {
             let existingCachedSHA = defaults.string(forKey: cachedPlainSHAKey)
 
             defaults.set(Date(), forKey: lastCheckedAtKey)
-            if let commitInfo {
-                defaults.set(commitInfo.sha, forKey: cachedCommitKey)
-            }
+            defaults.set(version, forKey: cachedCommitKey)
             if let newETag {
                 defaults.set(newETag, forKey: cachedETagKey)
             }
 
             if !bundledSHA.isEmpty && remotePlainSHA == bundledSHA {
                 clearOnlineCache(target: target)
-                if let commitInfo {
-                    defaults.set(commitInfo.sha, forKey: cachedCommitKey)
-                }
+                defaults.set(version, forKey: cachedCommitKey)
                 if let newETag {
                     defaults.set(newETag, forKey: cachedETagKey)
                 }
@@ -579,7 +603,7 @@ enum AOVPatchService {
             )
             try data.write(to: destURL, options: .atomic)
             defaults.set(remotePlainSHA, forKey: cachedPlainSHAKey)
-            defaults.set(commitInfo?.date ?? Date(), forKey: cachedUpdatedAtKey)
+            defaults.set(Date(), forKey: cachedUpdatedAtKey)
             log("aov-patch: downloaded & verified online payload (\(plainRemote.count) bytes, sha=\(remotePlainSHA.prefix(8)))")
             return .updated(currentPayloadStatus(target: target))
         } catch {

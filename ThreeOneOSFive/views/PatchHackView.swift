@@ -22,9 +22,10 @@ private enum PatchHackPalette {
 
 struct PatchHackView: View {
     @Environment(\.appLanguage) private var language
+    @EnvironmentObject private var keyAuth: KeyAuthManager
     @EnvironmentObject private var appState: AppState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
-    @AppStorage(AOVPatchService.onlineUpdateEnabledKey) private var onlineUpdateEnabled = true
+    @AppStorage(AOVPatchService.onlineUpdateEnabledKey) private var onlineUpdateEnabled = false
 
     @State private var selectedTargetIDs: Set<String> = [AOVPatchTarget.aovVN.id]
     @State private var inspection = AOVTargetInspection(
@@ -38,8 +39,11 @@ struct PatchHackView: View {
     @State private var onlineStatus = AOVPatchService.currentPayloadStatus()
     @State private var onlineNote: String?
     @State private var didInitialOnlineCheck = false
+    @State private var showOnlinePasswordModal = false
+    @State private var onlinePasswordInput = ""
+    @State private var onlinePasswordError: String?
+    @State private var isVerifyingOnlinePassword = false
     @State private var overlay: PatchHackOverlay?
-    @State private var notice: PatchHackNotice?
 
     let onOpenFiles: () -> Void
     let onOpenFullHub: () -> Void
@@ -57,7 +61,10 @@ struct PatchHackView: View {
     }
 
     private var deviceIdentifierLabel: String {
-        UIDevice.current.identifierForVendor?.uuidString.lowercased()
+        if !keyAuth.deviceUDID.isEmpty {
+            return keyAuth.deviceUDID
+        }
+        return UIDevice.current.identifierForVendor?.uuidString.lowercased()
             ?? AOVPatchTarget.aovVN.bundleID
     }
 
@@ -73,23 +80,29 @@ struct PatchHackView: View {
         if isWorking {
             return language.text("patch_hack.status_working")
         }
+        if appState.kernelExploitRunning {
+            return "Đang khởi tạo..."
+        }
         if isScanning {
             return language.text("patch_hack.status_scanning")
         }
-        if inspection.isApplied {
-            return language.text("patch_hack.status_patched")
-        }
         if !appState.isSupported {
             return language.text("settings.unsupported")
+        }
+        if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
+            return "Lỗi khởi tạo"
+        }
+        if inspection.isApplied {
+            return language.text("patch_hack.status_patched")
         }
         return language.text("patch_hack.status_ready")
     }
 
     private var statusBadgeColor: Color {
-        if !appState.isSupported {
+        if !appState.isSupported || (appState.kernelExploitApplicable && appState.exploitStatus.isFailed) {
             return PatchHackPalette.restoreText
         }
-        if isWorking || isScanning {
+        if isWorking || isScanning || appState.kernelExploitRunning {
             return PatchHackPalette.warnAmber
         }
         return PatchHackPalette.neon
@@ -105,6 +118,7 @@ struct PatchHackView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 14) {
                         heroCard
+                        keyLicenseCard
                         targetsCard
                         actionButtons
                         onlineUpdateCard
@@ -128,9 +142,13 @@ struct PatchHackView: View {
             if let overlay {
                 overlayModal(overlay)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else if showOnlinePasswordModal {
+                onlinePasswordModal
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
         .animation(.easeInOut(duration: 0.2), value: overlay)
+        .animation(.easeInOut(duration: 0.2), value: showOnlinePasswordModal)
         .preferredColorScheme(.dark)
         .tint(PatchHackPalette.neon)
         .onAppear {
@@ -147,13 +165,88 @@ struct PatchHackView: View {
             onlineStatus = AOVPatchService.currentPayloadStatus()
             onlineNote = nil
         }
-        .alert(item: $notice) { item in
-            Alert(
-                title: Text(item.title),
-                message: Text(item.message),
-                dismissButton: .default(Text(language.text("common.ok")))
-            )
+        .onChange(of: appState.exploitStatus) { status in
+            if status.isSuccess {
+                refreshInspection()
+            }
         }
+    }
+
+    private var keyLicenseCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "key.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(PatchHackPalette.neon)
+                Text("Bản quyền Key")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(PatchHackPalette.textPrimary)
+                Spacer()
+                if !keyAuth.keyExpire.isEmpty {
+                    Text("HSD: \(keyAuth.keyExpire)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(PatchHackPalette.neon)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(PatchHackPalette.neonDim)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                        )
+                }
+            }
+
+            HStack(spacing: 8) {
+                Text(keyAuth.deviceKey.isEmpty ? "Đã xác thực" : keyAuth.deviceKey)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(PatchHackPalette.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+
+                Spacer(minLength: 6)
+
+                Button {
+                    keyAuth.copyKey()
+                    overlay = .info(
+                        title: "Đã sao chép Key",
+                        message: keyAuth.deviceKey.isEmpty ? "Đã copy Key vào bộ nhớ tạm." : keyAuth.deviceKey
+                    )
+                } label: {
+                    Text("Copy Key")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(PatchHackPalette.neon)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(PatchHackPalette.neonDim)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                        )
+                }
+
+                Button {
+                    keyAuth.logoutKey()
+                } label: {
+                    Text("Đổi Key")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(PatchHackPalette.restoreText)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(PatchHackPalette.restoreBg)
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().strokeBorder(PatchHackPalette.restoreBorder, lineWidth: 1)
+                        )
+                }
+            }
+        }
+        .padding(14)
+        .background(PatchHackPalette.card)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+        )
     }
 
     private var emeraldBackdrop: some View {
@@ -586,6 +679,27 @@ struct PatchHackView: View {
         }
     }
 
+    private var onlineToggleBinding: Binding<Bool> {
+        Binding(
+            get: { onlineUpdateEnabled },
+            set: { newValue in
+                if newValue {
+                    openOnlinePasswordPrompt()
+                } else {
+                    onlineUpdateEnabled = false
+                    onlineNote = nil
+                }
+            }
+        )
+    }
+
+    private func openOnlinePasswordPrompt() {
+        onlinePasswordInput = ""
+        onlinePasswordError = nil
+        isVerifyingOnlinePassword = false
+        showOnlinePasswordModal = true
+    }
+
     private var onlineUpdateCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
@@ -614,7 +728,7 @@ struct PatchHackView: View {
 
                 Spacer(minLength: 6)
 
-                Toggle("", isOn: $onlineUpdateEnabled)
+                Toggle("", isOn: onlineToggleBinding)
                     .labelsHidden()
                     .tint(PatchHackPalette.neon)
             }
@@ -628,6 +742,10 @@ struct PatchHackView: View {
                 Spacer(minLength: 6)
 
                 Button {
+                    if !onlineUpdateEnabled {
+                        openOnlinePasswordPrompt()
+                        return
+                    }
                     Task {
                         await checkOnlineUpdate(force: true, silent: false)
                     }
@@ -890,6 +1008,122 @@ struct PatchHackView: View {
                             )
                     }
                     .buttonStyle(.plain)
+
+                case .error(let title, let message):
+                    ZStack {
+                        Circle()
+                            .fill(PatchHackPalette.restoreBg)
+                            .frame(width: 68, height: 68)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(PatchHackPalette.restoreBorder, lineWidth: 1.5)
+                            )
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 30, weight: .bold))
+                            .foregroundStyle(PatchHackPalette.restoreText)
+                    }
+
+                    VStack(spacing: 8) {
+                        Text(title)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(PatchHackPalette.textPrimary)
+                            .multilineTextAlignment(.center)
+                        Text(message)
+                            .font(.subheadline)
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    VStack(spacing: 10) {
+                        Button {
+                            overlay = nil
+                            onOpenLogs()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.text.magnifyingglass")
+                                    .font(.subheadline.weight(.bold))
+                                Text("Xem Nhật ký (Logs)")
+                                    .font(.subheadline.weight(.bold))
+                            }
+                            .foregroundStyle(PatchHackPalette.neon)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(PatchHackPalette.neonDim)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            overlay = nil
+                        } label: {
+                            Text(language.text("common.ok"))
+                                .font(.headline.weight(.bold))
+                                .foregroundStyle(PatchHackPalette.restoreText)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(PatchHackPalette.restoreBg)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                                .strokeBorder(PatchHackPalette.restoreBorder, lineWidth: 1.1)
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                case .info(let title, let message):
+                    ZStack {
+                        Circle()
+                            .fill(PatchHackPalette.neonDim)
+                            .frame(width: 60, height: 60)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                            )
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 28, weight: .bold))
+                            .foregroundStyle(PatchHackPalette.neonBright)
+                    }
+
+                    VStack(spacing: 6) {
+                        Text(title)
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(PatchHackPalette.textPrimary)
+                            .multilineTextAlignment(.center)
+                        Text(message)
+                            .font(.subheadline)
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Button {
+                        overlay = nil
+                    } label: {
+                        Text(language.text("common.ok"))
+                            .font(.headline.weight(.bold))
+                            .foregroundStyle(Color(red: 0.015, green: 0.08, blue: 0.04))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 46)
+                            .background(
+                                LinearGradient(
+                                    colors: [PatchHackPalette.neonBright, PatchHackPalette.neon],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(22)
@@ -904,6 +1138,180 @@ struct PatchHackView: View {
             )
             .shadow(color: Color.black.opacity(0.55), radius: 24, y: 10)
             .padding(.horizontal, 24)
+        }
+    }
+
+    private var onlinePasswordModal: some View {
+        ZStack {
+            Color.black.opacity(0.76)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    if !isVerifyingOnlinePassword {
+                        showOnlinePasswordModal = false
+                    }
+                }
+
+            VStack(spacing: 16) {
+                ZStack {
+                    Circle()
+                        .fill(PatchHackPalette.neonDim)
+                        .frame(width: 60, height: 60)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                        )
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 26, weight: .bold))
+                        .foregroundStyle(PatchHackPalette.neonBright)
+                }
+
+                VStack(spacing: 6) {
+                    Text("Mở khóa Update Online")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(PatchHackPalette.textPrimary)
+                        .multilineTextAlignment(.center)
+
+                    Text("MK Update Online sẽ được ADM cung cấp TB trên nhóm.")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PatchHackPalette.warnAmber)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(PatchHackPalette.warnAmber.opacity(0.10))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(PatchHackPalette.warnAmber.opacity(0.35), lineWidth: 1)
+                                )
+                        )
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    TextField("Nhập mật khẩu Update Online...", text: $onlinePasswordInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled(true)
+                        .submitLabel(.done)
+                        .onSubmit {
+                            verifyAndEnableOnlineUpdate()
+                        }
+                        .font(.subheadline.monospaced())
+                        .foregroundStyle(PatchHackPalette.textPrimary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(PatchHackPalette.cardInner)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(
+                                            onlinePasswordError == nil ? PatchHackPalette.neonBorder : PatchHackPalette.restoreBorder,
+                                            lineWidth: 1.1
+                                        )
+                                )
+                        )
+                        .disabled(isVerifyingOnlinePassword)
+
+                    if let error = onlinePasswordError, !error.isEmpty {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(PatchHackPalette.restoreText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        showOnlinePasswordModal = false
+                    } label: {
+                        Text("Hủy")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(PatchHackPalette.textMuted)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(PatchHackPalette.cardInner)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .strokeBorder(PatchHackPalette.cardBorder, lineWidth: 1)
+                                    )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isVerifyingOnlinePassword)
+
+                    Button {
+                        verifyAndEnableOnlineUpdate()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isVerifyingOnlinePassword {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(Color(red: 0.015, green: 0.08, blue: 0.04))
+                            }
+                            Text(isVerifyingOnlinePassword ? "Đang kiểm tra..." : "Xác nhận")
+                                .font(.subheadline.weight(.bold))
+                        }
+                        .foregroundStyle(Color(red: 0.015, green: 0.08, blue: 0.04))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(
+                            LinearGradient(
+                                colors: [PatchHackPalette.neonBright, PatchHackPalette.neon],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isVerifyingOnlinePassword)
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: 350)
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(PatchHackPalette.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.60), radius: 24, y: 10)
+            .padding(.horizontal, 24)
+        }
+    }
+
+    private func verifyAndEnableOnlineUpdate() {
+        guard !isVerifyingOnlinePassword else { return }
+        let entered = onlinePasswordInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !entered.isEmpty else {
+            onlinePasswordError = "Vui lòng nhập mật khẩu Update Online."
+            return
+        }
+        isVerifyingOnlinePassword = true
+        onlinePasswordError = nil
+        Task {
+            let result = await AOVPatchService.verifyOnlineUpdatePassword(entered)
+            await MainActor.run {
+                isVerifyingOnlinePassword = false
+                switch result {
+                case .valid:
+                    onlineUpdateEnabled = true
+                    showOnlinePasswordModal = false
+                    onlinePasswordInput = ""
+                    onlinePasswordError = nil
+                    Task {
+                        await checkOnlineUpdate(force: true, silent: false)
+                    }
+                case .invalid(let msg), .networkError(let msg):
+                    onlinePasswordError = msg
+                }
+            }
         }
     }
 
@@ -935,12 +1343,50 @@ struct PatchHackView: View {
         }
     }
 
+    @MainActor
+    private func waitForSystemReadyIfNeeded() async -> String? {
+        if !appState.isSupported {
+            return "Phiên bản \(appState.unsupportedMessage ?? AppInfo.osVersion) hiện chưa được hỗ trợ."
+        }
+        if appState.kernelExploitRunning {
+            overlay = .loading("Đang khởi tạo quyền hệ thống...\nVui lòng giữ màn hình mở")
+            let maxTicks = 180 // 45s timeout (250ms per tick)
+            var ticks = 0
+            while appState.kernelExploitRunning && ticks < maxTicks {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                ticks += 1
+            }
+            if appState.kernelExploitRunning {
+                return "Tiến trình khởi tạo quá thời gian phản hồi (45s). Hãy thoát hẳn ứng dụng khỏi đa nhiệm rồi mở lại."
+            }
+        }
+        if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
+            return "Khởi tạo quyền truy cập thất bại trên thiết bị này. Hãy tắt hẳn ứng dụng khỏi đa nhiệm rồi thử mở lại."
+        }
+        return nil
+    }
+
     private func applySelectedPatch() {
         guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
         isWorking = true
         let useOnline = onlineUpdateEnabled
         overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
         Task {
+            if let blockerMessage = await waitForSystemReadyIfNeeded() {
+                await MainActor.run {
+                    isWorking = false
+                    overlay = .error(
+                        title: language.text("patch_hack.apply_failed_title"),
+                        message: blockerMessage
+                    )
+                }
+                return
+            }
+
+            await MainActor.run {
+                overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
+            }
+
             if useOnline {
                 let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
                 await MainActor.run {
@@ -955,30 +1401,31 @@ struct PatchHackView: View {
                     }
                 }
             }
-            let (outcome, updatedInspection, refreshedStatus) = await Task.detached(priority: .userInitiated) {
+            let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
                 let applyResult: Result<AOVPatchOutcome, Error> = Result {
                     try AOVPatchService.apply()
                 }
-                let inspected = AOVPatchService.inspect()
                 let status = AOVPatchService.currentPayloadStatus()
-                return (applyResult, inspected, status)
+                return (applyResult, status)
             }.value
             await MainActor.run {
                 isWorking = false
-                inspection = updatedInspection
                 onlineStatus = refreshedStatus
                 switch outcome {
-                case .success:
+                case .success(let patchOutcome):
+                    inspection = AOVTargetInspection(
+                        isInstalled: true,
+                        isApplied: true,
+                        matchedPaths: patchOutcome.patchedPaths
+                    )
                     overlay = .patchSuccess
                 case .failure(let error as AOVPatchError):
-                    overlay = nil
-                    notice = PatchHackNotice(
+                    overlay = .error(
                         title: language.text("patch_hack.apply_failed_title"),
                         message: error.localizedDescription(language: language)
                     )
                 case .failure(let error):
-                    overlay = nil
-                    notice = PatchHackNotice(
+                    overlay = .error(
                         title: language.text("patch_hack.apply_failed_title"),
                         message: error.localizedDescription
                     )
@@ -991,26 +1438,50 @@ struct PatchHackView: View {
         guard !isWorking else { return }
         isWorking = true
         overlay = .loading(language.text("patch_hack.loading_restore"))
-        DispatchQueue.global(qos: .userInitiated).async {
-            let outcome: Result<Void, Error> = Result {
-                try AOVPatchService.restore()
+        Task {
+            if let blockerMessage = await waitForSystemReadyIfNeeded() {
+                await MainActor.run {
+                    isWorking = false
+                    overlay = .error(
+                        title: language.text("patch_hack.restore_failed_title"),
+                        message: blockerMessage
+                    )
+                }
+                return
             }
-            let updatedInspection = AOVPatchService.inspect()
-            DispatchQueue.main.async {
+
+            await MainActor.run {
+                overlay = .loading(language.text("patch_hack.loading_restore"))
+            }
+
+            let (outcome, updatedInspection) = await Task.detached(priority: .userInitiated) {
+                let restoreResult: Result<Void, Error> = Result {
+                    try AOVPatchService.restore()
+                }
+                let inspected: AOVTargetInspection?
+                if case .success = restoreResult {
+                    inspected = AOVPatchService.inspect()
+                } else {
+                    inspected = nil
+                }
+                return (restoreResult, inspected)
+            }.value
+
+            await MainActor.run {
                 isWorking = false
-                inspection = updatedInspection
+                if let updatedInspection {
+                    inspection = updatedInspection
+                }
                 switch outcome {
                 case .success:
                     overlay = .restoreSuccess
                 case .failure(let error as AOVPatchError):
-                    overlay = nil
-                    notice = PatchHackNotice(
+                    overlay = .error(
                         title: language.text("patch_hack.restore_failed_title"),
                         message: error.localizedDescription(language: language)
                     )
                 case .failure(let error):
-                    overlay = nil
-                    notice = PatchHackNotice(
+                    overlay = .error(
                         title: language.text("patch_hack.restore_failed_title"),
                         message: error.localizedDescription
                     )
@@ -1024,10 +1495,6 @@ private enum PatchHackOverlay: Equatable {
     case loading(String)
     case patchSuccess
     case restoreSuccess
-}
-
-private struct PatchHackNotice: Identifiable {
-    let id = UUID()
-    let title: String
-    let message: String
+    case error(title: String, message: String)
+    case info(title: String, message: String)
 }

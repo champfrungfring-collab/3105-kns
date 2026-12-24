@@ -18,10 +18,10 @@ ThreeOneOSFive_FILES = $(wildcard ThreeOneOSFive/*.swift) \
 	$(wildcard ThreeOneOSFive/kexploit/*.m)
 
 ThreeOneOSFive_SWIFT_BRIDGING_HEADER = ThreeOneOSFive/ThreeOneOSFive-Bridging-Header.h
-ThreeOneOSFive_FRAMEWORKS = UIKit Foundation SwiftUI Combine CryptoKit ImageIO QuickLook Security UniformTypeIdentifiers IOSurface
-ThreeOneOSFive_CFLAGS = -fobjc-arc -w -IThreeOneOSFive -IThreeOneOSFive/exploit -IThreeOneOSFive/kexploit -IThreeOneOSFive/helpers -I$(THEOS)/vendor/templates/ios/xpc_service/headers
-ThreeOneOSFive_SWIFTFLAGS = -swift-version 5 -IThreeOneOSFive
-ThreeOneOSFive_LDFLAGS = -lz -ObjC
+ThreeOneOSFive_FRAMEWORKS = UIKit Foundation SwiftUI Combine CryptoKit ImageIO QuickLook Security UniformTypeIdentifiers IOSurface QuartzCore CoreGraphics CoreText SystemConfiguration WebKit
+ThreeOneOSFive_CFLAGS = -fobjc-arc -w -IThreeOneOSFive -IThreeOneOSFive/api -IThreeOneOSFive/exploit -IThreeOneOSFive/kexploit -IThreeOneOSFive/helpers -I$(THEOS)/vendor/templates/ios/xpc_service/headers
+ThreeOneOSFive_SWIFTFLAGS = -swift-version 5 -IThreeOneOSFive -IThreeOneOSFive/api
+ThreeOneOSFive_LDFLAGS = ThreeOneOSFive/api/libPPAPIKey_basic.a -lz -ObjC -lc++
 ThreeOneOSFive_CODESIGN_FLAGS = -S
 
 include $(THEOS_MAKE_PATH)/application.mk

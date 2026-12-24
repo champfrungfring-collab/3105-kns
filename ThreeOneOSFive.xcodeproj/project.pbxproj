@@ -79,6 +79,8 @@
 		3105M204 /* menu_icon.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3105M004; };
 		3105M202 /* AOVPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M002; };
 		3105M203 /* PatchHackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M003; };
+		3105M205 /* KeyAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M005; };
+		3105M206 /* KeyAuthGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M006; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -172,6 +174,8 @@
 		3105M004 /* menu_icon.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = menu_icon.jpg; sourceTree = "<group>"; };
 		3105M002 /* AOVPatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AOVPatchService.swift; sourceTree = "<group>"; };
 		3105M003 /* PatchHackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchHackView.swift; sourceTree = "<group>"; };
+		3105M005 /* KeyAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAuthManager.swift; sourceTree = "<group>"; };
+		3105M006 /* KeyAuthGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAuthGateView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -253,6 +257,7 @@
 				3105L103 /* RepositoryHomeView.swift */,
 				3105L104 /* RepositorySourcesView.swift */,
 				3105M003 /* PatchHackView.swift */,
+				3105M006 /* KeyAuthGateView.swift */,
 			);
 			path = views;
 			sourceTree = "<group>";
@@ -302,6 +307,7 @@
 				3105A026 /* SBX.swift */,
 				3105A027 /* MG.swift */,
 				3105M002 /* AOVPatchService.swift */,
+				3105M005 /* KeyAuthManager.swift */,
 			);
 			path = helpers;
 			sourceTree = "<group>";
@@ -453,6 +459,8 @@
 				3105L205,
 				3105M202,
 				3105M203,
+				3105M205,
+				3105M206,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
