@@ -56,7 +56,7 @@ struct KeyAuthGateView: View {
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Color(red: 0.949, green: 0.969, blue: 0.957))
 
-                        Text("KNS • 3105")
+                        Text("KOENIGSEGG-KNS • 3105")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color(red: 0.067, green: 0.910, blue: 0.486))
                     }

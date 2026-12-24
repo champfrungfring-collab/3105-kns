@@ -668,7 +668,7 @@
 "wallpaper.package_details" = "软件包详情";
 "wallpaper.package_files" = "%lld 个文件";
 
-"patch_hack.title" = "KNS";
+"patch_hack.title" = "KOENIGSEGG-KNS";
 "patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "就绪";
 "patch_hack.status_scanning" = "扫描中";
@@ -703,7 +703,7 @@
 "patch_hack.info_step_2" = "Patch 应用菜单补丁，还原恢复原始文件。";
 "patch_hack.info_step_3" = "仅可对已安装的游戏执行补丁。";
 "patch_hack.apply_success_title" = "Patch 成功！";
-"patch_hack.apply_success_message" = "KNS 已可用于 RoV。";
+"patch_hack.apply_success_message" = "KOENIGSEGG-KNS 已可用于 RoV。";
 "patch_hack.apply_failed_title" = "Patch 失败";
 "patch_hack.restore_success_title" = "还原完成！";
 "patch_hack.restore_success_message" = "已恢复原始游戏数据。";

@@ -668,7 +668,7 @@
 "wallpaper.package_details" = "Package Details";
 "wallpaper.package_files" = "%lld files";
 
-"patch_hack.title" = "KNS";
+"patch_hack.title" = "KOENIGSEGG-KNS";
 "patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "Ready";
 "patch_hack.status_scanning" = "Scanning";
@@ -703,7 +703,7 @@
 "patch_hack.info_step_2" = "Patch installs the AOV ESP menu; Revert restores original files.";
 "patch_hack.info_step_3" = "Only installed games can be patched.";
 "patch_hack.apply_success_title" = "Patch Successful!";
-"patch_hack.apply_success_message" = "KNS is ready for RoV.";
+"patch_hack.apply_success_message" = "KOENIGSEGG-KNS is ready for RoV.";
 "patch_hack.apply_failed_title" = "Patch Failed";
 "patch_hack.restore_success_title" = "Revert Complete!";
 "patch_hack.restore_success_message" = "Original game data has been restored.";

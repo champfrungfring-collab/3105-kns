@@ -668,7 +668,7 @@
 "wallpaper.package_details" = "รายละเอียดแพ็กเกจ";
 "wallpaper.package_files" = "%lld ไฟล์";
 
-"patch_hack.title" = "KNS";
+"patch_hack.title" = "KOENIGSEGG-KNS";
 "patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "พร้อม";
 "patch_hack.status_scanning" = "กำลังสแกน";
@@ -700,10 +700,10 @@
 "patch_hack.restore_button" = "ย้อนกลับ (%lld)";
 "patch_hack.info_title" = "ข้อมูล";
 "patch_hack.info_step_1" = "เลือกเกมด้านบน";
-"patch_hack.info_step_2" = "แพตช์ติดตั้งเมนู KNS ส่วนย้อนกลับคืนไฟล์ต้นฉบับ";
+"patch_hack.info_step_2" = "แพตช์ติดตั้งเมนู KOENIGSEGG-KNS ส่วนย้อนกลับคืนไฟล์ต้นฉบับ";
 "patch_hack.info_step_3" = "แพตช์ได้เฉพาะเกมที่ติดตั้งแล้ว";
 "patch_hack.apply_success_title" = "แพตช์สำเร็จ";
-"patch_hack.apply_success_message" = "KNS พร้อมใช้กับ RoV แล้ว";
+"patch_hack.apply_success_message" = "KOENIGSEGG-KNS พร้อมใช้กับ RoV แล้ว";
 "patch_hack.apply_failed_title" = "แพตช์ไม่สำเร็จ";
 "patch_hack.restore_success_title" = "ย้อนกลับเสร็จแล้ว";
 "patch_hack.restore_success_message" = "คืนข้อมูลต้นฉบับของ RoV แล้ว";
