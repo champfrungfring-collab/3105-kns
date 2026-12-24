@@ -81,10 +81,19 @@ struct ThreeOneOSFiveApp: App {
                 }
             }
             .onChange(of: scenePhase) { phase in
-                guard phase == .active, keyAuth.isAuthorized, !showOnboarding else { return }
+                guard phase == .active else { return }
+                if !keyAuth.isAuthorized {
+                    keyAuth.refreshUDIDIfNeeded()
+                    return
+                }
+                guard !showOnboarding else { return }
                 appState.detectSupport()
             }
             .onOpenURL { url in
+                if url.host == "udid" || url.absoluteString.contains("udid") {
+                    keyAuth.refreshUDIDIfNeeded()
+                    return
+                }
                 guard keyAuth.isAuthorized else { return }
                 patchDraftCoordinator.presentImport(url)
             }

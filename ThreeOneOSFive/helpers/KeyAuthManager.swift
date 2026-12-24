@@ -8,11 +8,14 @@ final class KeyAuthManager: ObservableObject {
     static let apiBase = AOVPatchService.knsSourceBaseURL
     private static let savedKeyName = "kns.license.key.v1"
     private static let savedDeviceName = "kns.license.device.v1"
+    private static let savedRealUDIDName = "kns.license.realudid.v1"
+    private static let savedUDIDSessionName = "kns.license.udid.sid.v1"
     private static let keychainService = "kns.license"
 
     @Published var isAuthorized = false
     @Published var isLoading = false
-    @Published var statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+    @Published var hasRealUDID = false
+    @Published var statusText = "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
     @Published var deviceUDID = ""
     @Published var deviceKey = ""
     @Published var keyExpire = ""
@@ -20,28 +23,50 @@ final class KeyAuthManager: ObservableObject {
     @Published var keyInput = ""
 
     private var hasStarted = false
+    private var udidPollTask: Task<Void, Never>?
 
     func startVerificationIfNeeded() {
         guard !hasStarted, !isAuthorized else { return }
         hasStarted = true
         refreshDeviceID()
-        let saved = loadSavedKey()
-        keyInput = saved
-        if !saved.isEmpty {
-            activate(saved)
+        guard hasRealUDID else {
+            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นไปติดตั้งโปรไฟล์ที่ การตั้งค่า > ทั่วไป"
             return
         }
-        resumeRememberedDevice()
+        continueAfterUDID()
     }
 
     func retryVerification() {
         guard !isAuthorized else { return }
+        guard hasRealUDID else {
+            statusText = "ต้องรับ UDID จากลิงก์ก่อนใส่คีย์"
+            return
+        }
         let key = keyInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else {
             statusText = "กรุณาใส่คีย์"
             return
         }
         activate(key)
+    }
+
+    func openUDIDLink() {
+        guard !isAuthorized else { return }
+        let sid = currentUDIDSession()
+        guard let url = URL(string: Self.apiBase + "/getudid.php?sid=" + sid) else {
+            statusText = "ที่อยู่ลิงก์รับ UDID ไม่ถูกต้อง"
+            return
+        }
+        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป เพื่อติดตั้งโปรไฟล์"
+        UIApplication.shared.open(url)
+        startUDIDPolling()
+    }
+
+    func refreshUDIDIfNeeded() {
+        guard !isAuthorized else { return }
+        refreshDeviceID()
+        guard !hasRealUDID else { return }
+        checkUDIDSession()
     }
 
     func activate(_ rawKey: String) {
@@ -51,8 +76,8 @@ final class KeyAuthManager: ObservableObject {
             statusText = "กรุณาใส่คีย์"
             return
         }
-        guard !deviceUDID.isEmpty else {
-            statusText = "อ่านรหัสเครื่องไม่ได้"
+        guard hasRealUDID, !deviceUDID.isEmpty else {
+            statusText = "ต้องรับ UDID จากลิงก์ก่อนใส่คีย์"
             return
         }
         isLoading = true
@@ -118,12 +143,22 @@ final class KeyAuthManager: ObservableObject {
         keyInput = ""
         isAuthorized = false
         hasStarted = true
-        statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+        statusText = hasRealUDID ? "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน" : "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
+    }
+
+    private func continueAfterUDID() {
+        let saved = loadSavedKey()
+        keyInput = saved
+        if !saved.isEmpty {
+            activate(saved)
+            return
+        }
+        resumeRememberedDevice()
     }
 
     private func resumeRememberedDevice() {
-        guard !deviceUDID.isEmpty else {
-            statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+        guard hasRealUDID, !deviceUDID.isEmpty else {
+            statusText = "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
             return
         }
         isLoading = true
@@ -166,14 +201,72 @@ final class KeyAuthManager: ObservableObject {
     }
 
     private func refreshDeviceID() {
-        if let saved = readKeychain(Self.savedDeviceName), !saved.isEmpty {
+        if let saved = readKeychain(Self.savedRealUDIDName), !saved.isEmpty {
             deviceUDID = saved
+            hasRealUDID = true
             return
         }
-        let vendor = UIDevice.current.identifierForVendor?.uuidString.lowercased() ?? ""
-        let generated = vendor.isEmpty ? UUID().uuidString.lowercased() : vendor
-        writeKeychain(Self.savedDeviceName, generated)
-        deviceUDID = generated
+        hasRealUDID = false
+        deviceUDID = ""
+    }
+
+    private func rememberRealUDID(_ udid: String) {
+        let clean = udid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        writeKeychain(Self.savedRealUDIDName, clean)
+        writeKeychain(Self.savedDeviceName, clean)
+        deviceUDID = clean
+        hasRealUDID = true
+        udidPollTask?.cancel()
+        udidPollTask = nil
+    }
+
+    private func currentUDIDSession() -> String {
+        if let saved = readKeychain(Self.savedUDIDSessionName), !saved.isEmpty {
+            return saved
+        }
+        let sid = UUID().uuidString.lowercased()
+        writeKeychain(Self.savedUDIDSessionName, sid)
+        return sid
+    }
+
+    private func startUDIDPolling() {
+        udidPollTask?.cancel()
+        udidPollTask = Task { [weak self] in
+            for _ in 0..<40 {
+                if Task.isCancelled { return }
+                await self?.checkUDIDSession()
+                if self?.hasRealUDID == true { return }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+        }
+    }
+
+    private func checkUDIDSession() {
+        guard !hasRealUDID else { return }
+        let sid = readKeychain(Self.savedUDIDSessionName) ?? ""
+        guard !sid.isEmpty else { return }
+        var parts = URLComponents(string: Self.apiBase + "/api/udid/find")
+        parts?.queryItems = [URLQueryItem(name: "sid", value: sid)]
+        guard let url = parts?.url else { return }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 8
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
+            DispatchQueue.main.async {
+                guard let self, !self.hasRealUDID else { return }
+                guard let data,
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      (json["ready"] as? Bool) == true,
+                      let udid = (json["udid"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !udid.isEmpty else {
+                    return
+                }
+                self.rememberRealUDID(udid)
+                self.statusText = "รับ UDID แล้ว ใส่คีย์เพื่อเปิดใช้งาน"
+                self.continueAfterUDID()
+            }
+        }.resume()
     }
 
     private func loadSavedKey() -> String {

@@ -52,7 +52,7 @@ struct KeyAuthGateView: View {
                     )
 
                     VStack(spacing: 6) {
-                        Text("ใส่คีย์เพื่อใช้งาน")
+                        Text(keyAuth.hasRealUDID ? "ใส่คีย์เพื่อใช้งาน" : "รับ UDID ก่อนใส่คีย์")
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Color(red: 0.949, green: 0.969, blue: 0.957))
 
@@ -111,6 +111,7 @@ struct KeyAuthGateView: View {
                         )
                     }
 
+                    if keyAuth.hasRealUDID {
                     TextField("ใส่คีย์", text: $keyAuth.keyInput)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled(true)
@@ -120,14 +121,19 @@ struct KeyAuthGateView: View {
                         .padding(.vertical, 12)
                         .background(Color(red: 0.043, green: 0.071, blue: 0.059))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
 
                     Button {
-                        keyAuth.retryVerification()
+                        if keyAuth.hasRealUDID {
+                            keyAuth.retryVerification()
+                        } else {
+                            keyAuth.openUDIDLink()
+                        }
                     } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "key.fill")
+                            Image(systemName: keyAuth.hasRealUDID ? "key.fill" : "link")
                                 .font(.subheadline.weight(.bold))
-                            Text("เปิดใช้คีย์")
+                            Text(keyAuth.hasRealUDID ? "เปิดใช้คีย์" : "เปิดลิงก์รับ UDID")
                                 .font(.subheadline.weight(.bold))
                         }
                         .foregroundStyle(Color(red: 0.027, green: 0.043, blue: 0.035))
