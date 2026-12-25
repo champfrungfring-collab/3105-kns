@@ -53,6 +53,7 @@ final class KeyAuthManager: ObservableObject {
 
     private var hasStarted = false
     private var udidPollTask: Task<Void, Never>?
+    private var freshUDIDThisLaunch = false
 
     func startVerificationIfNeeded() {
         guard !hasStarted, !isAuthorized else { return }
@@ -103,11 +104,10 @@ final class KeyAuthManager: ObservableObject {
         refreshDeviceID()
         let saved = loadSavedKey()
         guard hasRealUDID, !deviceUDID.isEmpty, !saved.isEmpty else {
-            logoutKey()
-            statusText = "สิทธิ์หมดแล้ว ใส่คีย์อีกครั้ง"
+            requireUDIDAgain()
             return
         }
-        activate(saved)
+        verifyBoundDevice(savedKey: saved, allowFreshRebind: false)
     }
 
     func activate(_ rawKey: String) {
@@ -197,25 +197,21 @@ final class KeyAuthManager: ObservableObject {
     private func continueAfterUDID() {
         let saved = loadSavedKey()
         keyInput = saved
-        if !saved.isEmpty {
-            activate(saved)
-            return
-        }
-        resumeRememberedDevice()
+        verifyBoundDevice(savedKey: saved, allowFreshRebind: freshUDIDThisLaunch)
     }
 
-    private func resumeRememberedDevice() {
+    private func verifyBoundDevice(savedKey: String, allowFreshRebind: Bool) {
         guard hasRealUDID, !deviceUDID.isEmpty else {
-            statusText = "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
+            requireUDIDAgain()
             return
         }
         isLoading = true
-        statusText = "กำลังตรวจเครื่องที่จำไว้..."
+        statusText = "กำลังตรวจ UDID ของเครื่อง..."
         var parts = URLComponents(string: Self.apiBase + "/api/status")
         parts?.queryItems = [URLQueryItem(name: "udid", value: deviceUDID)]
         guard let url = parts?.url else {
             isLoading = false
-            statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+            statusText = "ที่อยู่เซิร์ฟเวอร์ไม่ถูกต้อง"
             return
         }
         var request = URLRequest(url: url)
@@ -225,18 +221,55 @@ final class KeyAuthManager: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isLoading = false
-                let saved = self.loadSavedKey()
                 guard error == nil,
                       let data,
-                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      (json["udid_status"] as? String) == "approved",
-                      !saved.isEmpty else {
-                    self.statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    if self.isAuthorized {
+                        return
+                    }
+                    self.statusText = "เชื่อมเซิร์ฟเวอร์ไม่ได้ ลองอีกครั้ง"
                     return
                 }
-                self.activate(saved)
+                let status = (json["udid_status"] as? String) ?? "none"
+                if status == "none" {
+                    if savedKey.isEmpty || allowFreshRebind {
+                        self.isAuthorized = false
+                        self.statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+                        if allowFreshRebind && !savedKey.isEmpty {
+                            self.activate(savedKey)
+                        }
+                        return
+                    }
+                    self.requireUDIDAgain()
+                    return
+                }
+                if status == "rejected" {
+                    self.isAuthorized = false
+                    let reason = (json["reason"] as? String) ?? ""
+                    self.statusText = reason == "locked" ? "คีย์ถูกล็อก" : "คีย์หมดอายุ"
+                    return
+                }
+                if status == "approved", !savedKey.isEmpty {
+                    self.activate(savedKey)
+                    return
+                }
+                self.isAuthorized = false
+                self.statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
             }
         }.resume()
+    }
+
+    private func requireUDIDAgain() {
+        deleteKeychain(Self.savedRealUDIDName)
+        deleteKeychain(Self.savedDeviceName)
+        deleteKeychain(Self.savedUDIDSessionName)
+        deleteKeychain(Self.savedTokenName)
+        deviceUDID = ""
+        hasRealUDID = false
+        freshUDIDThisLaunch = false
+        isAuthorized = false
+        isLoading = false
+        statusText = "UDID ถูกลบแล้ว รับ UDID อีกครั้งก่อนใส่คีย์"
     }
 
     private func remember(key: String, expireAt: String, token: String) {
@@ -270,6 +303,7 @@ final class KeyAuthManager: ObservableObject {
         writeKeychain(Self.savedDeviceName, clean)
         deviceUDID = clean
         hasRealUDID = true
+        freshUDIDThisLaunch = true
         udidPollTask?.cancel()
         udidPollTask = nil
     }
