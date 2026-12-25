@@ -395,14 +395,12 @@ final class KeyAuthManager: ObservableObject {
             return false
         }
         var error: CFError?
-        _ = SecTrustEvaluateWithError(trust, &error)
-        guard SecTrustGetCertificateCount(trust) >= 2,
-              let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
-              chain.count >= 2 else {
-            return false
+        if SecTrustEvaluateWithError(trust, &error) {
+            return true
         }
-        let issuer = (SecCertificateCopySubjectSummary(chain[1]) as String?) ?? ""
-        return issuer.contains("KOENIGSEGG-KNS UDID CA")
+        var result = SecTrustResultType.invalid
+        guard SecTrustEvaluate(trust, &result) == errSecSuccess else { return false }
+        return result == .proceed || result == .unspecified
     }
 
     private func currentUDIDSession() -> String {
