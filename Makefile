@@ -1,4 +1,4 @@
-export THEOS=/home/tuananh/theos
+export THEOS=/home/champvipp/theos
 ARCHS = arm64
 DEBUG = 0
 FINALPACKAGE = 1
@@ -27,7 +27,7 @@ ThreeOneOSFive_CODESIGN_FLAGS = -S
 include $(THEOS_MAKE_PATH)/application.mk
 
 APP_DIR := $(THEOS_OBJ_DIR)/3105.app
-IPA_OUT := dist/3105-Obsidian-Theos.ipa
+IPA_OUT := dist/3105-KNS-Theos.ipa
 
 after-all::
 	@echo "==> Packaging $(APP_DIR) resources & IPA..."

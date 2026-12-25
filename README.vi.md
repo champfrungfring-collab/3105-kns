@@ -79,7 +79,9 @@ Những build không có trong bảng sẽ được đánh dấu là không hỗ
 
 ## Tác giả và ghi công
 
-3105 được phát triển và thiết kế bởi [YangJiii](https://x.com/duongduong0908). Xem [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) để biết các dự án và nhà phát triển nền tảng đã được sử dụng/tham khảo.
+KOENIGSEGG-KNS. ติดต่อ: https://t.me/koenigseggadmin
+
+ประกาศสัญญาอนุญาตของส่วนประกอบต้นทางยังอยู่ใน [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Giấy phép
 
