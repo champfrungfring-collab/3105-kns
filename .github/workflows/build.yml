@@ -48,14 +48,14 @@ jobs:
           rm -rf Payload dist
           mkdir -p Payload dist
           cp -R "$APP_PATH" Payload/
-          zip -qry dist/3105-Obsidian.ipa Payload
+          zip -qry dist/3105-KNS.ipa Payload
           rm -rf Payload
-          ls -lh dist/3105-Obsidian.ipa
+          ls -lh dist/3105-KNS.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 3105-Obsidian-IPA
+          name: 3105-KNS-IPA
           path: dist/*.ipa
           if-no-files-found: error
 
