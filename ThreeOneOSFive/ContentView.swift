@@ -182,7 +182,7 @@ struct ThreeOneOSFiveHubView: View {
                             Text("3105")
                                 .font(.headline.weight(.bold))
                                 .foregroundStyle(AppTheme.textPrimary)
-                            Text("Obsidian Workspace")
+                            Text("KOENIGSEGG-KNS")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(AppTheme.textMuted)
                         }
