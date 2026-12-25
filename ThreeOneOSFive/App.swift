@@ -86,6 +86,7 @@ struct ThreeOneOSFiveApp: App {
                     keyAuth.refreshUDIDIfNeeded()
                     return
                 }
+                keyAuth.revalidateLicense()
                 guard !showOnboarding else { return }
                 appState.detectSupport()
             }

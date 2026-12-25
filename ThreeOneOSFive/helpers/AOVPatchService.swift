@@ -288,6 +288,7 @@ enum AOVPatchService {
 
         do {
             _ = try DevicePatchService.apply(project: project)
+            try writeBoundUDID(into: containerURL)
             log("aov-patch: applied \(target.payloadFilename) [\(payloadSourceLabel)] (\(payloadData.count) bytes) -> \(matchedPaths.joined(separator: ", "))")
             return AOVPatchOutcome(targetBundleID: target.bundleID, patchedPaths: matchedPaths)
         } catch let error as PatchPackageError {
@@ -305,6 +306,11 @@ enum AOVPatchService {
         }
         do {
             try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
+            if let containerPath = ContainerStore.resolveAppContainerPath(bundleID: AOVPatchTarget.aovVN.bundleID) {
+                let udidURL = URL(fileURLWithPath: containerPath, isDirectory: true)
+                    .appendingPathComponent("Documents/kns_udid.txt")
+                try? FileManager.default.removeItem(at: udidURL)
+            }
             log("aov-patch: restored original HeroSkin_1.bytes backup")
         } catch let error as PatchPackageError {
             log("aov-patch: restore failed (\(error))")
@@ -313,6 +319,16 @@ enum AOVPatchService {
             log("aov-patch: restore failed (\(error.localizedDescription))")
             throw AOVPatchError.unexpected(error.localizedDescription)
         }
+    }
+
+    private static func writeBoundUDID(into containerURL: URL) throws {
+        let udid = KeyAuthManager.boundUDID()
+        guard udid.count >= 8 else {
+            throw AOVPatchError.unexpected("ไม่พบ UDID ที่ผูกคีย์")
+        }
+        let dir = containerURL.appendingPathComponent("Documents", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try udid.write(to: dir.appendingPathComponent("kns_udid.txt"), atomically: true, encoding: .utf8)
     }
 
     static func findPayloadRelativePaths(
@@ -520,6 +536,11 @@ enum AOVPatchService {
                 timeoutInterval: min(timeout, 5.0)
             )
             metaReq.setValue("3105-KNS", forHTTPHeaderField: "User-Agent")
+            let license = KeyAuthManager.licenseToken()
+            guard !license.isEmpty else {
+                return .failed("ยังไม่มีสิทธิ์จากคีย์", fallback: current)
+            }
+            metaReq.setValue(license, forHTTPHeaderField: "X-KNS-License")
             let (metaData, metaResp) = try await URLSession.shared.data(for: metaReq)
             if let http = metaResp as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
                 latest = try? JSONDecoder().decode(SourceLatest.self, from: metaData)
@@ -548,6 +569,11 @@ enum AOVPatchService {
             timeoutInterval: max(timeout, 12.0)
         )
         dlReq.setValue("3105-KNS", forHTTPHeaderField: "User-Agent")
+        let license = KeyAuthManager.licenseToken()
+        guard !license.isEmpty else {
+            return .failed("ยังไม่มีสิทธิ์จากคีย์", fallback: current)
+        }
+        dlReq.setValue(license, forHTTPHeaderField: "X-KNS-License")
         if !force, let etag = defaults.string(forKey: cachedETagKey) {
             dlReq.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }

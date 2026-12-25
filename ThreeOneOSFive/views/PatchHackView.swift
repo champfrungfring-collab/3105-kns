@@ -183,15 +183,16 @@ struct PatchHackView: View {
                     .foregroundStyle(PatchHackPalette.textPrimary)
                 Spacer()
                 if !keyAuth.keyExpire.isEmpty {
-                    Text("หมดอายุ: \(keyAuth.keyExpire)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(PatchHackPalette.neon)
+                    let expired = keyExpirePassed(keyAuth.keyExpire)
+                    Text(expired ? "หมดอายุแล้ว: \(keyAuth.keyExpire)" : "หมดอายุ: \(keyAuth.keyExpire)")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(expired ? Color.white : PatchHackPalette.neon)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(PatchHackPalette.neonDim)
+                        .background(expired ? Color(red: 0.86, green: 0.12, blue: 0.18) : PatchHackPalette.neonDim)
                         .clipShape(Capsule())
                         .overlay(
-                            Capsule().strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1)
+                            Capsule().strokeBorder(expired ? Color(red: 1.0, green: 0.42, blue: 0.45) : PatchHackPalette.neonBorder, lineWidth: 1)
                         )
                 }
             }
@@ -1488,6 +1489,15 @@ struct PatchHackView: View {
                 }
             }
         }
+    }
+
+    private func keyExpirePassed(_ raw: String) -> Bool {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Bangkok")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        guard let date = formatter.date(from: raw) else { return false }
+        return date < Date()
     }
 }
 

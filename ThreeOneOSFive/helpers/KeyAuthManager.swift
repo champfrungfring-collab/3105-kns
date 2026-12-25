@@ -10,7 +10,36 @@ final class KeyAuthManager: ObservableObject {
     private static let savedDeviceName = "kns.license.device.v1"
     private static let savedRealUDIDName = "kns.license.realudid.v1"
     private static let savedUDIDSessionName = "kns.license.udid.sid.v1"
+    private static let savedTokenName = "kns.license.token.v1"
     private static let keychainService = "kns.license"
+
+    nonisolated static func boundUDID() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: savedRealUDIDName,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return "" }
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    nonisolated static func licenseToken() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: savedTokenName,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
 
     @Published var isAuthorized = false
     @Published var isLoading = false
@@ -69,6 +98,18 @@ final class KeyAuthManager: ObservableObject {
         checkUDIDSession()
     }
 
+    func revalidateLicense() {
+        guard isAuthorized else { return }
+        refreshDeviceID()
+        let saved = loadSavedKey()
+        guard hasRealUDID, !deviceUDID.isEmpty, !saved.isEmpty else {
+            logoutKey()
+            statusText = "สิทธิ์หมดแล้ว ใส่คีย์อีกครั้ง"
+            return
+        }
+        activate(saved)
+    }
+
     func activate(_ rawKey: String) {
         let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         refreshDeviceID()
@@ -96,12 +137,19 @@ final class KeyAuthManager: ObservableObject {
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isLoading = false
                 if let error {
                     self.statusText = "เชื่อมเซิร์ฟเวอร์ไม่ได้: \(error.localizedDescription)"
+                    return
+                }
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if code == 429 || code >= 500 {
+                    if !self.isAuthorized {
+                        self.statusText = "เซิร์ฟเวอร์ยังไม่พร้อม ลองอีกครั้ง"
+                    }
                     return
                 }
                 guard let data,
@@ -116,7 +164,7 @@ final class KeyAuthManager: ObservableObject {
                     self.statusText = message.isEmpty ? "คีย์ใช้ไม่ได้" : message
                     return
                 }
-                self.remember(key: key, expireAt: (json["expire_at"] as? String) ?? "")
+                self.remember(key: key, expireAt: (json["expire_at"] as? String) ?? "", token: (json["token"] as? String) ?? "")
                 self.statusText = "เปิดใช้คีย์สำเร็จ"
             }
         }.resume()
@@ -177,27 +225,32 @@ final class KeyAuthManager: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isLoading = false
+                let saved = self.loadSavedKey()
                 guard error == nil,
                       let data,
                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                       (json["udid_status"] as? String) == "approved",
-                      let key = (json["key"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !key.isEmpty else {
+                      !saved.isEmpty else {
                     self.statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
                     return
                 }
-                self.remember(key: key, expireAt: (json["expire_at"] as? String) ?? "")
-                self.statusText = "จำเครื่องนี้ไว้แล้ว"
+                self.activate(saved)
             }
         }.resume()
     }
 
-    private func remember(key: String, expireAt: String) {
+    private func remember(key: String, expireAt: String, token: String) {
         saveKey(key)
+        if !token.isEmpty {
+            writeKeychain(Self.savedTokenName, token)
+        }
         deviceKey = key
         keyInput = key
         keyExpire = expireAt
-        isAuthorized = true
+        isAuthorized = !token.isEmpty
+        if token.isEmpty {
+            statusText = "เซิร์ฟเวอร์ไม่ได้ออกสิทธิ์ให้เครื่องนี้"
+        }
     }
 
     private func refreshDeviceID() {
@@ -287,6 +340,7 @@ final class KeyAuthManager: ObservableObject {
 
     private func clearSavedKey() {
         deleteKeychain(Self.savedKeyName)
+        deleteKeychain(Self.savedTokenName)
         UserDefaults.standard.removeObject(forKey: Self.savedKeyName)
     }
 

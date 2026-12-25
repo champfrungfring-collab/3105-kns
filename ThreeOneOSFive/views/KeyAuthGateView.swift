@@ -5,6 +5,16 @@ struct KeyAuthGateView: View {
     @ObservedObject var keyAuth: KeyAuthManager
     @State private var copiedToast = false
 
+    private var keyExpired: Bool {
+        keyAuth.statusText.contains("หมดอายุ") || keyAuth.statusText.contains("สิทธิ์หมด")
+    }
+
+    private var deviceFull: Bool {
+        keyAuth.statusText.contains("ครบจำนวนเครื่อง") || keyAuth.statusText.contains("เครื่องเต็ม")
+    }
+
+    private var alertActive: Bool { keyExpired || deviceFull }
+
     private var brandImage: UIImage? {
         if let path = Bundle.main.path(forResource: "menu_icon", ofType: "jpg"),
            let img = UIImage(contentsOfFile: path) {
@@ -62,10 +72,14 @@ struct KeyAuthGateView: View {
                     }
 
                     Text(keyAuth.statusText)
-                        .font(.footnote)
-                        .foregroundStyle(Color(red: 0.545, green: 0.635, blue: 0.588))
+                        .font(alertActive ? .subheadline.weight(.bold) : .footnote)
+                        .foregroundStyle(alertActive ? Color.white : Color(red: 0.545, green: 0.635, blue: 0.588))
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, alertActive ? 12 : 8)
+                        .padding(.vertical, alertActive ? 10 : 0)
+                        .frame(maxWidth: .infinity)
+                        .background(alertActive ? (keyExpired ? Color(red: 0.86, green: 0.12, blue: 0.18) : Color(red: 0.95, green: 0.55, blue: 0.05)) : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                     if keyAuth.isLoading {
                         ProgressView()
@@ -158,7 +172,12 @@ struct KeyAuthGateView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color(red: 0.114, green: 0.176, blue: 0.145), lineWidth: 1)
+                        .strokeBorder(
+                            alertActive
+                                ? (keyExpired ? Color(red: 1.0, green: 0.28, blue: 0.32) : Color(red: 1.0, green: 0.72, blue: 0.16))
+                                : Color(red: 0.114, green: 0.176, blue: 0.145),
+                            lineWidth: alertActive ? 2 : 1
+                        )
                 )
                 .padding(.horizontal, 20)
                 .frame(maxWidth: 460)
