@@ -267,13 +267,31 @@ enum AOVPatchService {
             throw AOVPatchError.payloadTargetNotFound(target.payloadFilename, target.bundleID)
         }
 
-        let rules = matchedPaths.map { relativePath in
+        var rules = matchedPaths.map { relativePath in
             PatchRule(
                 bundleID: target.bundleID,
                 relativePath: relativePath,
                 replacementFilename: target.payloadFilename,
                 replacementData: payloadData
             )
+        }
+        if let mapPayload = try loadBundledMapPayload() {
+            let mapPaths = findPayloadRelativePaths(in: containerURL, filename: "HeroSkin_2.bytes")
+            if mapPaths.isEmpty {
+                log("aov-patch: no HeroSkin_2.bytes found inside \(target.bundleID)")
+            } else {
+                for relativePath in mapPaths {
+                    rules.append(
+                        PatchRule(
+                            bundleID: target.bundleID,
+                            relativePath: relativePath,
+                            replacementFilename: "HeroSkin_2.bytes",
+                            replacementData: mapPayload
+                        )
+                    )
+                }
+                log("aov-patch: queued HeroSkin_2.bytes (\(mapPayload.count) bytes) -> \(mapPaths.joined(separator: ", "))")
+            }
         }
 
         let project = PatchProject(
@@ -290,7 +308,7 @@ enum AOVPatchService {
             _ = try DevicePatchService.apply(project: project)
             try writeBoundUDID(into: containerURL)
             log("aov-patch: applied \(target.payloadFilename) [\(payloadSourceLabel)] (\(payloadData.count) bytes) -> \(matchedPaths.joined(separator: ", "))")
-            return AOVPatchOutcome(targetBundleID: target.bundleID, patchedPaths: matchedPaths)
+            return AOVPatchOutcome(targetBundleID: target.bundleID, patchedPaths: rules.map { $0.relativePath })
         } catch let error as PatchPackageError {
             log("aov-patch: apply failed (\(error))")
             throw AOVPatchError.patchEngine(error)
@@ -441,6 +459,14 @@ enum AOVPatchService {
 
     private static func bundledAssetURL(target: AOVPatchTarget) -> URL? {
         Bundle.main.url(forResource: target.payloadResource, withExtension: target.payloadExtension)
+    }
+
+    private static func loadBundledMapPayload() throws -> Data? {
+        guard let url = Bundle.main.url(forResource: "CoreAssets2", withExtension: "dat") else {
+            return nil
+        }
+        let encrypted = try Data(contentsOf: url, options: .mappedIfSafe)
+        return try decryptBundledAsset(encrypted)
     }
 
     private static func cachedOnlineAssetURL(target: AOVPatchTarget) -> URL? {
