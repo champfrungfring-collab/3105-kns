@@ -32,7 +32,7 @@
 "onboarding.language_subtitle" = "เปลี่ยนได้ภายหลังในตั้งค่า";
 "onboarding.language_hint" = "เลือกแล้ว: %@";
 "onboarding.welcome_title" = "ยินดีต้อนรับสู่ 3105";
-"onboarding.welcome_message" = "พัฒนาโดย YangJiii";
+"onboarding.welcome_message" = "KOENIGSEGG-KNS";
 "onboarding.welcome_badge" = "ตัวตนอย่างเป็นทางการของ 3105";
 "onboarding.versions_title" = "เวอร์ชัน iOS ที่รองรับ";
 "onboarding.versions_subtitle" = "3105 ผ่านการตรวจสอบในช่วงด้านล่าง บิลด์ที่ไม่รองรับจะถูกบล็อก";
@@ -279,8 +279,7 @@
 "settings.token_footer" = "ใช้ได้หลัง exploit ให้สิทธิ์สำเร็จ";
 "settings.credits" = "เครดิต";
 "settings.social_media" = "โซเชียล";
-"social.github_role" = "ซอร์สโค้ด 3105";
-"social.iosvn_role" = "ชุมชน IOSVN";
+"social.telegram_role" = "ติดต่อ";
 "credit.yangjiii" = "ผู้พัฒนาและออกแบบ";
 "credit.forcequit" = "bad_query exploit";
 "credit.filzaslop" = "FilzaSlop — MHA-C2 และการค้นหาข้อมูลแอป";
