@@ -44,6 +44,7 @@ final class KeyAuthManager: ObservableObject {
     @Published var isAuthorized = false
     @Published var isLoading = false
     @Published var hasRealUDID = false
+    @Published var needsProfileInstall = false
     @Published var statusText = "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
     @Published var deviceUDID = ""
     @Published var deviceKey = ""
@@ -53,14 +54,19 @@ final class KeyAuthManager: ObservableObject {
 
     private var hasStarted = false
     private var udidPollTask: Task<Void, Never>?
+    private var markerPollTask: Task<Void, Never>?
     private var freshUDIDThisLaunch = false
 
     func startVerificationIfNeeded() {
         guard !hasStarted, !isAuthorized else { return }
         hasStarted = true
         refreshDeviceID()
-        guard hasRealUDID else {
+        guard !deviceUDID.isEmpty else {
             statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นไปติดตั้งโปรไฟล์ที่ การตั้งค่า > ทั่วไป"
+            return
+        }
+        guard hasRealUDID else {
+            askForProfileInstall(removed: true)
             return
         }
         continueAfterUDID()
@@ -69,7 +75,9 @@ final class KeyAuthManager: ObservableObject {
     func retryVerification() {
         guard !isAuthorized else { return }
         guard hasRealUDID else {
-            statusText = "ต้องรับ UDID จากลิงก์ก่อนใส่คีย์"
+            statusText = needsProfileInstall
+                ? "ติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID ก่อนใส่คีย์"
+                : "ต้องรับ UDID จากลิงก์ก่อนใส่คีย์"
             return
         }
         let key = keyInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -87,15 +95,36 @@ final class KeyAuthManager: ObservableObject {
             statusText = "ที่อยู่ลิงก์รับ UDID ไม่ถูกต้อง"
             return
         }
-        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป เพื่อติดตั้งโปรไฟล์"
+        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป เพื่อติดตั้งโปรไฟล์รับ UDID"
         UIApplication.shared.open(url)
         startUDIDPolling()
+    }
+
+    func openProfileLink() {
+        guard !isAuthorized else { return }
+        let sid = currentUDIDSession()
+        guard let url = URL(string: Self.apiBase + "/getudid.php?sid=" + sid + "&marker=1") else {
+            statusText = "ที่อยู่ลิงก์โปรไฟล์ UDID ไม่ถูกต้อง"
+            return
+        }
+        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป เพื่อติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID"
+        UIApplication.shared.open(url)
+        startMarkerPolling()
     }
 
     func refreshUDIDIfNeeded() {
         guard !isAuthorized else { return }
         refreshDeviceID()
-        guard !hasRealUDID else { return }
+        if hasRealUDID {
+            if !loadSavedKey().isEmpty {
+                continueAfterUDID()
+            }
+            return
+        }
+        if !deviceUDID.isEmpty {
+            askForProfileInstall(removed: true)
+            return
+        }
         checkUDIDSession()
     }
 
@@ -103,8 +132,12 @@ final class KeyAuthManager: ObservableObject {
         guard isAuthorized else { return }
         refreshDeviceID()
         let saved = loadSavedKey()
-        guard hasRealUDID, !deviceUDID.isEmpty, !saved.isEmpty else {
+        if deviceUDID.isEmpty || saved.isEmpty {
             requireUDIDAgain()
+            return
+        }
+        guard hasRealUDID else {
+            requireProfileAgain()
             return
         }
         verifyBoundDevice(savedKey: saved, allowFreshRebind: false)
@@ -118,7 +151,9 @@ final class KeyAuthManager: ObservableObject {
             return
         }
         guard hasRealUDID, !deviceUDID.isEmpty else {
-            statusText = "ต้องรับ UDID จากลิงก์ก่อนใส่คีย์"
+            statusText = needsProfileInstall
+                ? "ติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID ก่อนใส่คีย์"
+                : "ต้องรับ UDID จากลิงก์ก่อนใส่คีย์"
             return
         }
         isLoading = true
@@ -191,10 +226,23 @@ final class KeyAuthManager: ObservableObject {
         keyInput = ""
         isAuthorized = false
         hasStarted = true
-        statusText = hasRealUDID ? "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน" : "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
+        if hasRealUDID {
+            statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+        } else if needsProfileInstall {
+            statusText = "ติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID อีกครั้ง คีย์ที่บันทึกไว้ยังอยู่"
+        } else {
+            statusText = "เปิดลิงก์รับ UDID ก่อนใส่คีย์"
+        }
     }
 
     private func continueAfterUDID() {
+        refreshDeviceID()
+        guard hasRealUDID, !deviceUDID.isEmpty else {
+            if !deviceUDID.isEmpty {
+                askForProfileInstall(removed: false)
+            }
+            return
+        }
         let saved = loadSavedKey()
         keyInput = saved
         verifyBoundDevice(savedKey: saved, allowFreshRebind: freshUDIDThisLaunch)
@@ -202,7 +250,11 @@ final class KeyAuthManager: ObservableObject {
 
     private func verifyBoundDevice(savedKey: String, allowFreshRebind: Bool) {
         guard hasRealUDID, !deviceUDID.isEmpty else {
-            requireUDIDAgain()
+            if !deviceUDID.isEmpty {
+                requireProfileAgain()
+            } else {
+                requireUDIDAgain()
+            }
             return
         }
         isLoading = true
@@ -269,7 +321,26 @@ final class KeyAuthManager: ObservableObject {
         freshUDIDThisLaunch = false
         isAuthorized = false
         isLoading = false
+        needsProfileInstall = false
         statusText = "UDID ถูกลบแล้ว รับ UDID อีกครั้งก่อนใส่คีย์"
+    }
+
+    private func requireProfileAgain() {
+        deleteKeychain(Self.savedTokenName)
+        isAuthorized = false
+        isLoading = false
+        hasStarted = true
+        refreshDeviceID()
+        askForProfileInstall(removed: true)
+    }
+
+    private func askForProfileInstall(removed: Bool) {
+        needsProfileInstall = true
+        hasRealUDID = false
+        statusText = removed
+            ? "ไม่พบโปรไฟล์ KOENIGSEGG-KNS UDID ติดตั้งอีกครั้ง คีย์ที่บันทึกไว้ยังอยู่"
+            : "รับ UDID แล้ว ติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID แล้วกลับมาที่แอป"
+        startMarkerPolling()
     }
 
     private func remember(key: String, expireAt: String, token: String) {
@@ -287,12 +358,15 @@ final class KeyAuthManager: ObservableObject {
     }
 
     private func refreshDeviceID() {
+        let markerInstalled = Self.profileMarkerInstalled()
         if let saved = readKeychain(Self.savedRealUDIDName), !saved.isEmpty {
             deviceUDID = saved
-            hasRealUDID = true
+            needsProfileInstall = !markerInstalled
+            hasRealUDID = markerInstalled
             return
         }
         hasRealUDID = false
+        needsProfileInstall = false
         deviceUDID = ""
     }
 
@@ -302,10 +376,33 @@ final class KeyAuthManager: ObservableObject {
         writeKeychain(Self.savedRealUDIDName, clean)
         writeKeychain(Self.savedDeviceName, clean)
         deviceUDID = clean
-        hasRealUDID = true
         freshUDIDThisLaunch = true
         udidPollTask?.cancel()
         udidPollTask = nil
+        refreshDeviceID()
+    }
+
+    nonisolated static func profileMarkerInstalled() -> Bool {
+        guard let url = Bundle.main.url(forResource: "kns_udid_leaf", withExtension: "cer"),
+              let data = try? Data(contentsOf: url),
+              let leaf = SecCertificateCreateWithData(nil, data as CFData) else {
+            return false
+        }
+        let policy = SecPolicyCreateBasicX509()
+        var trustRef: SecTrust?
+        guard SecTrustCreateWithCertificates(leaf, policy, &trustRef) == errSecSuccess,
+              let trust = trustRef else {
+            return false
+        }
+        var error: CFError?
+        _ = SecTrustEvaluateWithError(trust, &error)
+        guard SecTrustGetCertificateCount(trust) >= 2,
+              let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              chain.count >= 2 else {
+            return false
+        }
+        let issuer = (SecCertificateCopySubjectSummary(chain[1]) as String?) ?? ""
+        return issuer.contains("KOENIGSEGG-KNS UDID CA")
     }
 
     private func currentUDIDSession() -> String {
@@ -323,6 +420,24 @@ final class KeyAuthManager: ObservableObject {
             for _ in 0..<40 {
                 if Task.isCancelled { return }
                 await self?.checkUDIDSession()
+                if self?.deviceUDID.isEmpty == false { return }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+        }
+    }
+
+    private func startMarkerPolling() {
+        markerPollTask?.cancel()
+        markerPollTask = Task { [weak self] in
+            for _ in 0..<80 {
+                if Task.isCancelled { return }
+                await MainActor.run {
+                    guard let self, !self.isAuthorized else { return }
+                    self.refreshDeviceID()
+                    if self.hasRealUDID {
+                        self.continueAfterUDID()
+                    }
+                }
                 if self?.hasRealUDID == true { return }
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
@@ -330,7 +445,7 @@ final class KeyAuthManager: ObservableObject {
     }
 
     private func checkUDIDSession() {
-        guard !hasRealUDID else { return }
+        guard deviceUDID.isEmpty else { return }
         let sid = readKeychain(Self.savedUDIDSessionName) ?? ""
         guard !sid.isEmpty else { return }
         var parts = URLComponents(string: Self.apiBase + "/api/udid/find")
@@ -341,7 +456,7 @@ final class KeyAuthManager: ObservableObject {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: request) { [weak self] data, _, _ in
             DispatchQueue.main.async {
-                guard let self, !self.hasRealUDID else { return }
+                guard let self, self.deviceUDID.isEmpty else { return }
                 guard let data,
                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                       (json["ready"] as? Bool) == true,
@@ -350,7 +465,6 @@ final class KeyAuthManager: ObservableObject {
                     return
                 }
                 self.rememberRealUDID(udid)
-                self.statusText = "รับ UDID แล้ว ใส่คีย์เพื่อเปิดใช้งาน"
                 self.continueAfterUDID()
             }
         }.resume()

@@ -23,6 +23,7 @@ dist/
 
 # Signing material and local configuration
 *.cer
+!ThreeOneOSFive/kns_udid_leaf.cer
 *.p12
 *.pem
 *.key

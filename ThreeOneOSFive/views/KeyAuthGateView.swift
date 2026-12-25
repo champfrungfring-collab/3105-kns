@@ -62,7 +62,7 @@ struct KeyAuthGateView: View {
                     )
 
                     VStack(spacing: 6) {
-                        Text(keyAuth.hasRealUDID ? "ใส่คีย์เพื่อใช้งาน" : "รับ UDID ก่อนใส่คีย์")
+                        Text(keyAuth.hasRealUDID ? "ใส่คีย์เพื่อใช้งาน" : (keyAuth.needsProfileInstall ? "ติดตั้งโปรไฟล์ UDID อีกครั้ง" : "รับ UDID ก่อนใส่คีย์"))
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Color(red: 0.949, green: 0.969, blue: 0.957))
 
@@ -140,6 +140,8 @@ struct KeyAuthGateView: View {
                     Button {
                         if keyAuth.hasRealUDID {
                             keyAuth.retryVerification()
+                        } else if keyAuth.needsProfileInstall {
+                            keyAuth.openProfileLink()
                         } else {
                             keyAuth.openUDIDLink()
                         }
@@ -147,7 +149,7 @@ struct KeyAuthGateView: View {
                         HStack(spacing: 8) {
                             Image(systemName: keyAuth.hasRealUDID ? "key.fill" : "link")
                                 .font(.subheadline.weight(.bold))
-                            Text(keyAuth.hasRealUDID ? "เปิดใช้คีย์" : "เปิดลิงก์รับ UDID")
+                            Text(keyAuth.hasRealUDID ? "เปิดใช้คีย์" : (keyAuth.needsProfileInstall ? "ติดตั้งโปรไฟล์ UDID" : "เปิดลิงก์รับ UDID"))
                                 .font(.subheadline.weight(.bold))
                         }
                         .foregroundStyle(Color(red: 0.027, green: 0.043, blue: 0.035))
