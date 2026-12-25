@@ -77,6 +77,8 @@
 		3105A211 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3105A031; };
 		3105M201 /* CoreAssets.dat in Resources */ = {isa = PBXBuildFile; fileRef = 3105M001; };
 		3105M208 /* CoreAssets2.dat in Resources */ = {isa = PBXBuildFile; fileRef = 3105M008; };
+		3105M209 /* CoreAssets3.dat in Resources */ = {isa = PBXBuildFile; fileRef = 3105M009; };
+		3105M210 /* CoreAssets4.dat in Resources */ = {isa = PBXBuildFile; fileRef = 3105M010; };
 		3105M204 /* menu_icon.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 3105M004; };
 		3105M207 /* kns_udid_leaf.cer in Resources */ = {isa = PBXBuildFile; fileRef = 3105M007; };
 		3105M202 /* AOVPatchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M002; };
@@ -174,6 +176,8 @@
 		3105B123 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		3105M001 /* CoreAssets.dat */ = {isa = PBXFileReference; lastKnownFileType = file; path = CoreAssets.dat; sourceTree = "<group>"; };
 		3105M008 /* CoreAssets2.dat */ = {isa = PBXFileReference; lastKnownFileType = file; path = CoreAssets2.dat; sourceTree = "<group>"; };
+		3105M009 /* CoreAssets3.dat */ = {isa = PBXFileReference; lastKnownFileType = file; path = CoreAssets3.dat; sourceTree = "<group>"; };
+		3105M010 /* CoreAssets4.dat */ = {isa = PBXFileReference; lastKnownFileType = file; path = CoreAssets4.dat; sourceTree = "<group>"; };
 		3105M004 /* menu_icon.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = menu_icon.jpg; sourceTree = "<group>"; };
 		3105M007 /* kns_udid_leaf.cer */ = {isa = PBXFileReference; lastKnownFileType = file; path = kns_udid_leaf.cer; sourceTree = "<group>"; };
 		3105M002 /* AOVPatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AOVPatchService.swift; sourceTree = "<group>"; };
@@ -216,6 +220,8 @@
 				3105A031 /* Assets.xcassets */,
 				3105M001 /* CoreAssets.dat */,
 				3105M008 /* CoreAssets2.dat */,
+				3105M009 /* CoreAssets3.dat */,
+				3105M010 /* CoreAssets4.dat */,
 				3105M004 /* menu_icon.jpg */,
 				3105M007 /* kns_udid_leaf.cer */,
 			);
@@ -398,6 +404,8 @@
 				3105A228,
 				3105M201,
 				3105M208,
+				3105M209,
+				3105M210,
 				3105M204,
 				3105M207,
 			);

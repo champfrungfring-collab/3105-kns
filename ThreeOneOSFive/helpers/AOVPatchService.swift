@@ -105,6 +105,7 @@ enum AOVPatchService {
     private static let bundledPlainSHAKey = "aov_patch.online.bundled_sha256.v1"
     private static let cachedUpdatedAtKey = "aov_patch.online.updated_at.v1"
     private static let lastCheckedAtKey = "aov_patch.online.last_checked_at.v1"
+    private static let cachedBundleKey = "aov_patch.online.bundle_version.v1"
 
     static var isOnlineUpdateEnabled: Bool {
         UserDefaults.standard.bool(forKey: onlineUpdateEnabledKey)
@@ -186,11 +187,17 @@ enum AOVPatchService {
         if let url = cachedOnlineAssetURL(target: target) {
             try? FileManager.default.removeItem(at: url)
         }
+        for slot in extraPayloadSlots {
+            if let url = cachedOnlineSlotURL(slot.resource) {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: cachedCommitKey)
         defaults.removeObject(forKey: cachedETagKey)
         defaults.removeObject(forKey: cachedPlainSHAKey)
         defaults.removeObject(forKey: cachedUpdatedAtKey)
+        defaults.removeObject(forKey: cachedBundleKey)
     }
 
     static func syncOnlinePayload(
@@ -275,22 +282,26 @@ enum AOVPatchService {
                 replacementData: payloadData
             )
         }
-        if let mapPayload = try loadBundledMapPayload() {
-            let mapPaths = findPayloadRelativePaths(in: containerURL, filename: "HeroSkin_2.bytes")
-            if mapPaths.isEmpty {
-                log("aov-patch: no HeroSkin_2.bytes found inside \(target.bundleID)")
+        for slot in extraPayloadSlots {
+            guard let extraPayload = try loadActiveExtraPayload(slot: slot) else {
+                log("aov-patch: no bundled \(slot.resource).dat")
+                continue
+            }
+            let extraPaths = findPayloadRelativePaths(in: containerURL, filename: slot.filename)
+            if extraPaths.isEmpty {
+                log("aov-patch: no \(slot.filename) found inside \(target.bundleID)")
             } else {
-                for relativePath in mapPaths {
+                for relativePath in extraPaths {
                     rules.append(
                         PatchRule(
                             bundleID: target.bundleID,
                             relativePath: relativePath,
-                            replacementFilename: "HeroSkin_2.bytes",
-                            replacementData: mapPayload
+                            replacementFilename: slot.filename,
+                            replacementData: extraPayload
                         )
                     )
                 }
-                log("aov-patch: queued HeroSkin_2.bytes (\(mapPayload.count) bytes) -> \(mapPaths.joined(separator: ", "))")
+                log("aov-patch: queued \(slot.filename) (\(extraPayload.count) bytes) -> \(extraPaths.joined(separator: ", "))")
             }
         }
 
@@ -461,15 +472,19 @@ enum AOVPatchService {
         Bundle.main.url(forResource: target.payloadResource, withExtension: target.payloadExtension)
     }
 
-    private static func loadBundledMapPayload() throws -> Data? {
-        guard let url = Bundle.main.url(forResource: "CoreAssets2", withExtension: "dat") else {
-            return nil
-        }
-        let encrypted = try Data(contentsOf: url, options: .mappedIfSafe)
-        return try decryptBundledAsset(encrypted)
+    private struct ExtraPayloadSlot {
+        let slot: Int
+        let resource: String
+        let filename: String
     }
 
-    private static func cachedOnlineAssetURL(target: AOVPatchTarget) -> URL? {
+    private static let extraPayloadSlots = [
+        ExtraPayloadSlot(slot: 2, resource: "CoreAssets2", filename: "HeroSkin_2.bytes"),
+        ExtraPayloadSlot(slot: 3, resource: "CoreAssets3", filename: "HeroSkin_3.bytes"),
+        ExtraPayloadSlot(slot: 4, resource: "CoreAssets4", filename: "HeroSkin_4.bytes"),
+    ]
+
+    private static func cachedOnlineSlotURL(_ resource: String) -> URL? {
         guard let appSupport = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
@@ -479,7 +494,26 @@ enum AOVPatchService {
         return appSupport
             .appendingPathComponent("3105", isDirectory: true)
             .appendingPathComponent("OnlinePayload", isDirectory: true)
-            .appendingPathComponent("\(target.payloadResource).dat", isDirectory: false)
+            .appendingPathComponent("\(resource).dat", isDirectory: false)
+    }
+
+    private static func loadActiveExtraPayload(slot: ExtraPayloadSlot) throws -> Data? {
+        if isOnlineUpdateEnabled,
+           let cachedURL = cachedOnlineSlotURL(slot.resource),
+           FileManager.default.fileExists(atPath: cachedURL.path),
+           let cached = try? Data(contentsOf: cachedURL, options: .mappedIfSafe),
+           let plain = try? decryptBundledAsset(cached) {
+            return plain
+        }
+        guard let url = Bundle.main.url(forResource: slot.resource, withExtension: "dat") else {
+            return nil
+        }
+        let encrypted = try Data(contentsOf: url, options: .mappedIfSafe)
+        return try decryptBundledAsset(encrypted)
+    }
+
+    private static func cachedOnlineAssetURL(target: AOVPatchTarget) -> URL? {
+        cachedOnlineSlotURL(target.payloadResource)
     }
 
     private static func bundledPlainSHA256(target: AOVPatchTarget) throws -> String {
@@ -501,6 +535,25 @@ enum AOVPatchService {
                 log("aov-patch: detected updated bundled IPA payload, cleared older online cache")
             }
             defaults.set(currentBundledSHA, forKey: bundledPlainSHAKey)
+        }
+    }
+
+    private static func reconcileExtraBundledCacheIfNeeded() {
+        let defaults = UserDefaults.standard
+        for slot in extraPayloadSlots {
+            guard let url = Bundle.main.url(forResource: slot.resource, withExtension: "dat"),
+                  let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+                  let plain = try? decryptBundledAsset(data) else {
+                continue
+            }
+            let key = "aov_patch.online.bundled_sha256.slot\(slot.slot).v1"
+            let sha = sha256Hex(plain)
+            if defaults.string(forKey: key) != sha {
+                if let cached = cachedOnlineSlotURL(slot.resource) {
+                    try? FileManager.default.removeItem(at: cached)
+                }
+                defaults.set(sha, forKey: key)
+            }
         }
     }
 
@@ -535,9 +588,17 @@ enum AOVPatchService {
     private struct SourceLatest: Decodable {
         let ok: Bool?
         let version: String?
+        let bundle_version: String?
         let sha256: String?
         let url: String?
         let updated_at: String?
+        let files: [SourceFile]?
+    }
+
+    private struct SourceFile: Decodable {
+        let slot: Int?
+        let url: String?
+        let sha256: String?
     }
 
     fileprivate static func performOnlineSync(
@@ -546,6 +607,7 @@ enum AOVPatchService {
         timeout: TimeInterval
     ) async -> AOVOnlineSyncResult {
         reconcileBundledCacheIfNeeded(target: target)
+        reconcileExtraBundledCacheIfNeeded()
         let current = currentPayloadStatus(target: target)
         if !force && !isOnlineUpdateEnabled {
             return .disabled(current)
@@ -579,11 +641,22 @@ enum AOVPatchService {
             return .failed("Source API ไม่พร้อม", fallback: current)
         }
 
-        if let recorded = defaults.string(forKey: cachedCommitKey),
-           recorded == version {
+        let bundleVersion = latest.bundle_version ?? version
+        if let recorded = defaults.string(forKey: cachedBundleKey),
+           recorded == bundleVersion {
             let hasValidCache = current.source == .cachedOnline || !bundledSHA.isEmpty
             if hasValidCache {
                 defaults.set(Date(), forKey: lastCheckedAtKey)
+                await syncExtraPayloads(latest.files, timeout: timeout)
+                return .upToDate(currentPayloadStatus(target: target))
+            }
+        } else if latest.bundle_version == nil,
+                  let recorded = defaults.string(forKey: cachedCommitKey),
+                  recorded == version {
+            let hasValidCache = current.source == .cachedOnline || !bundledSHA.isEmpty
+            if hasValidCache {
+                defaults.set(Date(), forKey: lastCheckedAtKey)
+                await syncExtraPayloads(latest.files, timeout: timeout)
                 return .upToDate(currentPayloadStatus(target: target))
             }
         }
@@ -611,6 +684,8 @@ enum AOVPatchService {
             }
             if http.statusCode == 304 {
                 defaults.set(Date(), forKey: lastCheckedAtKey)
+                defaults.set(bundleVersion, forKey: cachedBundleKey)
+                await syncExtraPayloads(latest.files, timeout: timeout)
                 return .upToDate(currentPayloadStatus(target: target))
             }
             guard (200..<300).contains(http.statusCode), !data.isEmpty else {
@@ -625,6 +700,7 @@ enum AOVPatchService {
 
             defaults.set(Date(), forKey: lastCheckedAtKey)
             defaults.set(version, forKey: cachedCommitKey)
+            defaults.set(bundleVersion, forKey: cachedBundleKey)
             if let newETag {
                 defaults.set(newETag, forKey: cachedETagKey)
             }
@@ -632,9 +708,11 @@ enum AOVPatchService {
             if !bundledSHA.isEmpty && remotePlainSHA == bundledSHA {
                 clearOnlineCache(target: target)
                 defaults.set(version, forKey: cachedCommitKey)
+                defaults.set(bundleVersion, forKey: cachedBundleKey)
                 if let newETag {
                     defaults.set(newETag, forKey: cachedETagKey)
                 }
+                await syncExtraPayloads(latest.files, timeout: timeout)
                 log("aov-patch: online payload matches bundled IPA (\(remotePlainSHA.prefix(8)))")
                 return .upToDate(currentPayloadStatus(target: target))
             }
@@ -642,6 +720,7 @@ enum AOVPatchService {
             if existingCachedSHA == remotePlainSHA,
                let cachedURL = cachedOnlineAssetURL(target: target),
                FileManager.default.fileExists(atPath: cachedURL.path) {
+                await syncExtraPayloads(latest.files, timeout: timeout)
                 log("aov-patch: online payload already cached (\(remotePlainSHA.prefix(8)))")
                 return .upToDate(currentPayloadStatus(target: target))
             }
@@ -656,11 +735,60 @@ enum AOVPatchService {
             try data.write(to: destURL, options: .atomic)
             defaults.set(remotePlainSHA, forKey: cachedPlainSHAKey)
             defaults.set(Date(), forKey: cachedUpdatedAtKey)
+            await syncExtraPayloads(latest.files, timeout: timeout)
             log("aov-patch: downloaded & verified online payload (\(plainRemote.count) bytes, sha=\(remotePlainSHA.prefix(8)))")
             return .updated(currentPayloadStatus(target: target))
         } catch {
             log("aov-patch: online update check failed — \(error.localizedDescription)")
             return .failed(error.localizedDescription, fallback: current)
+        }
+    }
+
+    private static func syncExtraPayloads(_ files: [SourceFile]?, timeout: TimeInterval) async {
+        guard let files else { return }
+        let license = KeyAuthManager.licenseToken()
+        guard !license.isEmpty else { return }
+        for slot in extraPayloadSlots {
+            guard let remote = files.first(where: { $0.slot == slot.slot }),
+                  let urlText = remote.url,
+                  let url = URL(string: urlText) else {
+                continue
+            }
+            do {
+                var request = URLRequest(
+                    url: url,
+                    cachePolicy: .reloadIgnoringLocalCacheData,
+                    timeoutInterval: max(timeout, 8.0)
+                )
+                request.setValue("3105-KNS", forHTTPHeaderField: "User-Agent")
+                request.setValue(license, forHTTPHeaderField: "X-KNS-License")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), !data.isEmpty else {
+                    log("aov-patch: extra payload \(slot.filename) download failed")
+                    continue
+                }
+                let plain = try decryptBundledAsset(data)
+                let remoteSHA = sha256Hex(plain)
+                if let bundledURL = Bundle.main.url(forResource: slot.resource, withExtension: "dat"),
+                   let bundledData = try? Data(contentsOf: bundledURL, options: .mappedIfSafe),
+                   let bundledPlain = try? decryptBundledAsset(bundledData),
+                   sha256Hex(bundledPlain) == remoteSHA {
+                    if let cachedURL = cachedOnlineSlotURL(slot.resource) {
+                        try? FileManager.default.removeItem(at: cachedURL)
+                    }
+                    log("aov-patch: \(slot.filename) matches bundled IPA")
+                    continue
+                }
+                guard let destURL = cachedOnlineSlotURL(slot.resource) else { continue }
+                try FileManager.default.createDirectory(
+                    at: destURL.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try data.write(to: destURL, options: .atomic)
+                log("aov-patch: downloaded \(slot.filename) (\(plain.count) bytes, sha=\(remoteSHA.prefix(8)))")
+            } catch {
+                log("aov-patch: extra payload \(slot.filename) failed — \(error.localizedDescription)")
+            }
         }
     }
 }
