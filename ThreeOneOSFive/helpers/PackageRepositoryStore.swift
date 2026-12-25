@@ -163,38 +163,7 @@ final class PackageRepositoryStore: ObservableObject {
     }
 
     private func synchronizeDefaultSources() async {
-        catalogSyncOperations += 1
-        defer { catalogSyncOperations -= 1 }
-        do {
-            let catalogURLs = try await PackageRepositoryNetworkClient
-                .loadSourceCatalog(from: PackageRepositoryDefaults.catalogURL)
-            let existingCount = sources.count
-            let merged = RepositorySourceMergePolicy.merge(
-                existing: sources,
-                catalogURLs: catalogURLs
-            )
-            guard merged.count > existingCount else {
-                log(
-                    "repository: default catalog synced " +
-                    "sources=\(catalogURLs.count) added=0"
-                )
-                return
-            }
-
-            sources = merged
-            for source in sources.dropFirst(existingCount) {
-                sourceStates[source.id] = .idle
-            }
-            persist()
-            log(
-                "repository: default catalog synced " +
-                "sources=\(catalogURLs.count) added=\(merged.count - existingCount)"
-            )
-        } catch let error as PackageRepositoryError {
-            log("repository: default catalog unavailable \(error)")
-        } catch {
-            log("repository: default catalog unavailable")
-        }
+        // Do not pull another project's public catalog into this build.
     }
 
     func refresh(_ source: RepositorySource) {
@@ -369,7 +338,7 @@ final class PackageRepositoryStore: ObservableObject {
                 identifier: "clean-layout",
                 kind: .patch,
                 name: "Clean Layout",
-                author: "YangJiii",
+                author: "KOENIGSEGG-KNS",
                 version: "1.2.0",
                 summary: "A compact layout patch for a cleaner app interface.",
                 details: "Simulator preview package used to verify marketplace layout.",
@@ -398,7 +367,7 @@ final class PackageRepositoryStore: ObservableObject {
                 identifier: "profile-switcher",
                 kind: .patch,
                 name: "Profile Switcher",
-                author: "3105 Community",
+                author: "KOENIGSEGG-KNS",
                 version: "1.0.0",
                 summary: "A portable workspace example with multiple bundle targets.",
                 details: nil,
@@ -422,7 +391,7 @@ final class PackageRepositoryStore: ObservableObject {
         ]
         sources = [source]
         repositories[source.id] = PackageRepository(
-            identifier: "com.yangjiii.preview",
+            identifier: "com.kns.preview",
             name: "3105 Preview",
             summary: "Simulator-only marketplace preview",
             iconURL: nil,
@@ -434,19 +403,9 @@ final class PackageRepositoryStore: ObservableObject {
     }
 
     private func installSimulatorWallpaperRepository() {
-        let revision = "f04c0a8e81c328201ad7769fac16b907ce905035"
-        let sourceURL = URL(
-            string: "https://raw.githubusercontent.com/YangJiiii/3105-repo/main/" +
-                "repositories/demo/repo.json"
-        )!
-        let previewURL = URL(
-            string: "https://raw.githubusercontent.com/SerStars/" +
-                "Nugget-Wallpapers/\(revision)/previews/custom/gifs/Cipher.gif"
-        )!
-        let downloadURL = URL(
-            string: "https://raw.githubusercontent.com/SerStars/" +
-                "Nugget-Wallpapers/\(revision)/wallpapers/custom/Cipher.tendies"
-        )!
+        let sourceURL = URL(string: "https://example.com/kns/wallpaper-repo.json")!
+        let previewURL = URL(string: "https://example.com/kns/cipher.gif")!
+        let downloadURL = URL(string: "https://example.com/kns/cipher.tendies")!
         let source = RepositorySource(manifestURL: sourceURL)
         let ranges = [
             PackageOSRange(minimum: "17.0", maximum: "18.7.1", builds: nil),
@@ -458,13 +417,13 @@ final class PackageRepositoryStore: ObservableObject {
             )
         ]
         let package = RepositoryPackage(
-            identifier: "nugget-custom-113",
+            identifier: "kns-custom-wallpaper",
             kind: .wallpaper,
             name: "Cipher",
-            author: "@mightycooldude12",
+            author: "KOENIGSEGG-KNS",
             version: "1.0.0",
             summary: "Decoding...",
-            details: "กำลังถอดรหัส...\n\nแหล่งที่มา: SerStars/Nugget-Wallpapers (GPL-3.0).",
+            details: "กำลังถอดรหัส...",
             category: "Wallpaper",
             tags: ["Wallpaper", "Custom"],
             publishedAt: nil,
@@ -482,7 +441,7 @@ final class PackageRepositoryStore: ObservableObject {
         )
         sources = [source]
         repositories[source.id] = PackageRepository(
-            identifier: "com.yangjiii.3105",
+            identifier: "com.kns.3105",
             name: "3105 Repository",
             summary: "แหล่งทางการสำหรับแพตช์และวอลเปเปอร์ของ 3105",
             iconURL: nil,

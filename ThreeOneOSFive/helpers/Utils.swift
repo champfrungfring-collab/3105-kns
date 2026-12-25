@@ -130,8 +130,8 @@ enum AppPaths {
 
 enum AppUpdateChecker {
     static let dismissedVersionKey = "update.dismissedVersion"
-    static let apiURL = URL(string: "https://api.github.com/repos/YangJiiii/3105/releases/latest")!
-    static let fallbackURL = URL(string: "https://github.com/YangJiiii/3105/releases/latest")!
+    static let apiURL = URL(string: "https://api.github.com/repos/ChampFF/3105-kns/releases/latest")!
+    static let fallbackURL = URL(string: "https://github.com/ChampFF/3105-kns/releases/latest")!
 
     struct Offer: Identifiable {
         let id = UUID()

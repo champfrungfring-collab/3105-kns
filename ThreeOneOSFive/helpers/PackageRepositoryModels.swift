@@ -237,7 +237,7 @@ enum PackageRepositoryLimits {
 
 enum PackageRepositoryDefaults {
     static let catalogURL = URL(
-        string: "https://raw.githubusercontent.com/YangJiiii/3105-repo/main/sources.json"
+        string: "https://knstest.knsx.xyz/source/3105-sources.json"
     )!
 }
 
@@ -568,8 +568,8 @@ enum PackageRepositoryPinnedWallpaperURLPolicy {
         }
         let components = url.pathComponents
         guard components.count >= 6,
-              components[1] == "SerStars",
-              components[2] == "Nugget-Wallpapers" else {
+              components[1] == "ChampFF",
+              components[2] == "3105-kns" else {
             return false
         }
         let revision = components[3]
