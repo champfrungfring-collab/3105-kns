@@ -79,14 +79,23 @@ struct ThreeOneOSFiveApp: App {
                 if authorized && !showOnboarding {
                     appState.detectSupport()
                 }
+                if authorized {
+                    ClientLogSender.sendPendingIfNeeded()
+                }
             }
             .onChange(of: scenePhase) { phase in
+                if phase == .background {
+                    AppLog.shared.markClean()
+                    return
+                }
                 guard phase == .active else { return }
+                AppLog.shared.markDirty()
                 if !keyAuth.isAuthorized {
                     keyAuth.refreshUDIDIfNeeded()
                     return
                 }
                 keyAuth.revalidateLicense()
+                ClientLogSender.sendPendingIfNeeded()
                 guard !showOnboarding else { return }
                 appState.detectSupport()
             }

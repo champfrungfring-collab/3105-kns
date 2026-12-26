@@ -353,6 +353,9 @@
 "logs.share" = "分享日志";
 "logs.empty_title" = "没有日志条目";
 "logs.empty_message" = "本次会话中的漏洞利用和编辑器活动将显示在这里。";
+"logs.send" = "发送日志到网站";
+"logs.sending" = "正在发送日志...";
+"logs.send_footer" = "发送应用日志和能读取到的游戏崩溃文件，供管理员在网站上查看。";
 
 "browser.title" = "应用数据浏览器";
 "browser.workspace" = "3105 工作区";

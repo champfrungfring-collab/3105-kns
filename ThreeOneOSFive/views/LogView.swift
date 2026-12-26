@@ -6,6 +6,8 @@ struct LogView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appLanguage) private var language
     @State private var copied = false
+    @State private var sending = false
+    @State private var sendStatus = ""
 
     private var shareText: String {
         var lines: [String] = []
@@ -15,6 +17,19 @@ struct LogView: View {
         lines.append("")
         lines.append(contentsOf: appLog.entries)
         return lines.joined(separator: "\n")
+    }
+
+    private func sendLog() {
+        guard !sending else { return }
+        sending = true
+        sendStatus = language.text("logs.sending")
+        Task {
+            let result = await ClientLogSender.send(reason: "manual")
+            await MainActor.run {
+                sending = false
+                sendStatus = result
+            }
+        }
     }
 
     var body: some View {
@@ -85,6 +100,27 @@ struct LogView: View {
             }
             .navigationTitle(language.text("logs.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    if !sendStatus.isEmpty {
+                        Text(sendStatus)
+                            .font(.footnote)
+                            .foregroundStyle(AppTheme.textMuted)
+                            .multilineTextAlignment(.center)
+                    }
+                    Button(action: sendLog) {
+                        Text(sending ? language.text("logs.sending") : language.text("logs.send"))
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(sending)
+                }
+                .padding(.horizontal, AppTheme.pageInset)
+                .padding(.vertical, 10)
+                .background(AppTheme.consoleBackground.opacity(0.96))
+            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button(language.text("logs.clear"), role: .destructive) { appLog.entries.removeAll() }

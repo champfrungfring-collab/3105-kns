@@ -353,6 +353,9 @@
 "logs.share" = "แชร์บันทึก";
 "logs.empty_title" = "ยังไม่มีบันทึก";
 "logs.empty_message" = "กิจกรรม exploit และตัวแก้ไขจะแสดงที่นี่ในเซสชันนี้";
+"logs.send" = "ส่ง log ขึ้นเว็บ";
+"logs.sending" = "กำลังส่ง log...";
+"logs.send_footer" = "ส่งบันทึกของแอปและไฟล์เด้งของเกมที่อ่านได้ ไปให้แอดมินอ่านบนเว็บ";
 
 "browser.title" = "เรียกดูข้อมูลแอป";
 "browser.workspace" = "Workspace 3105";

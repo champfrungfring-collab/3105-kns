@@ -8,6 +8,8 @@ struct SettingsView: View {
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = false
+    @State private var sendingLog = false
+    @State private var logSendStatus = ""
 
     var body: some View {
         NavigationStack {
@@ -176,6 +178,43 @@ struct SettingsView: View {
                         .foregroundStyle(AppTheme.textMuted)
                 } footer: {
                     Text(language.text("settings.supported_versions_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
+                }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
+
+                Section {
+                    Button {
+                        guard !sendingLog else { return }
+                        sendingLog = true
+                        logSendStatus = language.text("logs.sending")
+                        Task {
+                            let result = await ClientLogSender.send(reason: "manual")
+                            await MainActor.run {
+                                sendingLog = false
+                                logSendStatus = result
+                            }
+                        }
+                    } label: {
+                        Label {
+                            Text(sendingLog ? language.text("logs.sending") : language.text("logs.send"))
+                                .foregroundStyle(AppTheme.textPrimary)
+                        } icon: {
+                            Image(systemName: "square.and.arrow.up")
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                    }
+                    .disabled(sendingLog)
+                    if !logSendStatus.isEmpty {
+                        Text(logSendStatus)
+                            .font(.footnote)
+                            .foregroundStyle(AppTheme.textMuted)
+                    }
+                } header: {
+                    Text(language.text("logs.title"))
+                        .foregroundStyle(AppTheme.textMuted)
+                } footer: {
+                    Text(language.text("logs.send_footer"))
                         .foregroundStyle(AppTheme.textMuted)
                 }
                 .listRowBackground(AppTheme.cardBackground)

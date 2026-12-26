@@ -7,11 +7,311 @@ import Combine
 class AppLog: ObservableObject {
     static let shared = AppLog()
     @Published var entries: [String] = []
+    private let lock = NSLock()
+    private let io = DispatchQueue(label: "kns.applog")
+    private let maxEntries = 1800
+    private(set) var recoveredPrevious = false
+
+    private init() {
+        restoreSession()
+    }
+
     func append(_ msg: String) {
-        DispatchQueue.main.async { self.entries.append(msg) }
+        let line = Self.stamp(msg)
+        persist(line)
+        DispatchQueue.main.async {
+            self.entries.append(line)
+            if self.entries.count > self.maxEntries {
+                self.entries.removeFirst(self.entries.count - self.maxEntries)
+            }
+        }
+    }
+
+    func snapshotText() -> String {
+        lock.lock()
+        let current = (try? String(contentsOf: Self.sessionURL, encoding: .utf8)) ?? ""
+        let previous = (try? String(contentsOf: Self.previousURL, encoding: .utf8)) ?? ""
+        lock.unlock()
+        var parts: [String] = []
+        if !previous.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append("===== previous session =====")
+            parts.append(previous)
+        }
+        parts.append("===== current session =====")
+        parts.append(current)
+        return parts.joined(separator: "\n")
+    }
+
+    func markDirty() {
+        io.async {
+            try? Data("1".utf8).write(to: Self.dirtyURL, options: .atomic)
+        }
+    }
+
+    func markClean() {
+        io.sync {
+            try? FileManager.default.removeItem(at: Self.dirtyURL)
+        }
+    }
+
+    func clearRecoveredFlag() {
+        recoveredPrevious = false
+    }
+
+    private func restoreSession() {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: Self.directory, withIntermediateDirectories: true)
+        if fm.fileExists(atPath: Self.dirtyURL.path),
+           let old = try? String(contentsOf: Self.sessionURL, encoding: .utf8),
+           !old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let clipped = Self.clip(old, limit: 350_000)
+            try? clipped.write(to: Self.previousURL, atomically: true, encoding: .utf8)
+            recoveredPrevious = true
+        }
+        try? "".write(to: Self.sessionURL, atomically: true, encoding: .utf8)
+        try? Data("1".utf8).write(to: Self.dirtyURL, options: .atomic)
+        if recoveredPrevious, let previous = try? String(contentsOf: Self.previousURL, encoding: .utf8) {
+            let lines = previous.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            entries.append("[3105] recovered previous session after an unclean exit")
+            entries.append(contentsOf: lines.suffix(400))
+        }
+    }
+
+    private func persist(_ line: String) {
+        io.async {
+            self.lock.lock()
+            defer { self.lock.unlock() }
+            let url = Self.sessionURL
+            if !FileManager.default.fileExists(atPath: url.path) {
+                FileManager.default.createFile(atPath: url.path, contents: nil)
+            }
+            guard let handle = try? FileHandle(forWritingTo: url) else { return }
+            defer { try? handle.close() }
+            handle.seekToEndOfFile()
+            if let data = (line + "\n").data(using: .utf8) {
+                handle.write(data)
+            }
+            let size = (try? handle.offset()) ?? 0
+            if size > 450_000, let text = try? String(contentsOf: url, encoding: .utf8) {
+                try? Self.clip(text, limit: 300_000).write(to: url, atomically: true, encoding: .utf8)
+            }
+        }
+    }
+
+    private static func stamp(_ msg: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter.string(from: Date()) + " " + msg
+    }
+
+    private static func clip(_ text: String, limit: Int) -> String {
+        guard text.count > limit else { return text }
+        return String(text.suffix(limit))
+    }
+
+    private static var directory: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        return base.appendingPathComponent("kns-logs", isDirectory: true)
+    }
+
+    private static var sessionURL: URL { directory.appendingPathComponent("session.log") }
+    private static var previousURL: URL { directory.appendingPathComponent("previous.log") }
+    private static var dirtyURL: URL { directory.appendingPathComponent("session.dirty") }
+}
+
+func log(_ msg: String) { AppLog.shared.append("[3105] \(msg)") }
+
+enum ClientLogSender {
+    static func report(reason: String) -> String {
+        var lines: [String] = []
+        lines.append("3105 client log")
+        lines.append("reason: \(reason)")
+        lines.append("generated: \(ISO8601DateFormatter().string(from: Date()))")
+        lines.append("app: \(AppUpdateChecker.currentVersion)")
+        lines.append("ios: \(AppInfo.osVersion) (\(AppInfo.osBuild))")
+        lines.append("device: \(AppInfo.machineName)")
+        let udid = KeyAuthManager.boundUDID()
+        lines.append("udid: \(udid.isEmpty ? "-" : udid)")
+        lines.append("")
+        lines.append(contentsOf: gameNotes())
+        lines.append("")
+        lines.append(AppLog.shared.snapshotText())
+        return redact(lines.joined(separator: "\n"))
+    }
+
+    static func send(reason: String) async -> String {
+        let token = KeyAuthManager.licenseToken()
+        guard !token.isEmpty else { return "ยังไม่มีสิทธิ์คีย์ จึงยังส่ง log ไม่ได้" }
+        guard let url = URL(string: AOVPatchService.knsSourceBaseURL + "/api/log") else {
+            return "ที่อยู่เว็บไม่ถูกต้อง"
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 25
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(token, forHTTPHeaderField: "X-KNS-License")
+        let payload = ["reason": reason, "text": report(reason: reason)]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            if (200..<300).contains(code), (json?["ok"] as? Bool) == true {
+                markUploaded(reason: reason)
+                return "ส่ง log ขึ้นเว็บแล้ว"
+            }
+            if let message = json?["message"] as? String, !message.isEmpty {
+                return message
+            }
+            return "ส่ง log ไม่สำเร็จ (\(code))"
+        } catch {
+            return "ส่ง log ไม่ได้: \(error.localizedDescription)"
+        }
+    }
+
+    static func sendPendingIfNeeded() {
+        Task {
+            let reason = pendingReason()
+            guard let reason else { return }
+            let result = await send(reason: reason)
+            log("client-log: auto \(reason) — \(result)")
+        }
+    }
+
+    private static func pendingReason() -> String? {
+        if AppLog.shared.recoveredPrevious,
+           UserDefaults.standard.string(forKey: "kns.log.uploaded.previous") != previousStamp() {
+            return "crash"
+        }
+        if let newest = newestCrashStamp(),
+           UserDefaults.standard.string(forKey: "kns.log.uploaded.crash") != newest {
+            return "game-crash"
+        }
+        return nil
+    }
+
+    private static func markUploaded(reason: String) {
+        if reason == "crash" {
+            UserDefaults.standard.set(previousStamp(), forKey: "kns.log.uploaded.previous")
+        }
+        if reason == "game-crash" || reason == "manual", let newest = newestCrashStamp() {
+            UserDefaults.standard.set(newest, forKey: "kns.log.uploaded.crash")
+        }
+        if reason == "crash" {
+            AppLog.shared.clearRecoveredFlag()
+        }
+    }
+
+    private static func previousStamp() -> String {
+        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("kns-logs/previous.log")
+        let date = url.flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+        return date.map { String(Int($0.timeIntervalSince1970)) } ?? "none"
+    }
+
+    private static func gameNotes() -> [String] {
+        var lines = ["===== game ====="]
+        let bundleID = AOVPatchTarget.aovVN.bundleID
+        guard let container = ContainerStore.resolveAppContainerPath(bundleID: bundleID) else {
+            lines.append("game container: unavailable")
+            lines.append(contentsOf: crashFiles(in: crashReportRoots()))
+            return lines
+        }
+        lines.append("game container: \(container)")
+        let ifix = URL(fileURLWithPath: container, isDirectory: true)
+            .appendingPathComponent("Documents/Resources/IFix", isDirectory: true)
+        for name in ["HeroSkin_1.bytes", "HeroSkin_2.bytes", "HeroSkin_3.bytes", "HeroSkin_4.bytes"] {
+            let file = ifix.appendingPathComponent(name)
+            if let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) {
+                let size = values.fileSize ?? 0
+                let stamp = values.contentModificationDate.map { ISO8601DateFormatter().string(from: $0) } ?? "-"
+                lines.append("\(name): \(size) bytes, \(stamp)")
+            } else {
+                lines.append("\(name): missing")
+            }
+        }
+        let roots = [
+            URL(fileURLWithPath: container, isDirectory: true).appendingPathComponent("Library/Logs", isDirectory: true),
+            URL(fileURLWithPath: container, isDirectory: true).appendingPathComponent("Library/Caches", isDirectory: true),
+        ] + crashReportRoots()
+        lines.append(contentsOf: crashFiles(in: roots))
+        return lines
+    }
+
+    private static func crashReportRoots() -> [URL] {
+        [
+            URL(fileURLWithPath: "/var/mobile/Library/Logs/CrashReporter", isDirectory: true),
+            URL(fileURLWithPath: "/var/mobile/Library/Logs/CrashReporter/Mobile", isDirectory: true),
+        ]
+    }
+
+    private static func crashFiles(in roots: [URL]) -> [String] {
+        let files = crashCandidates(in: roots)
+        guard !files.isEmpty else { return ["crash files: none readable"] }
+        var lines: [String] = ["crash files: \(files.count)"]
+        for file in files.prefix(3) {
+            lines.append("----- \(file.lastPathComponent) -----")
+            if let text = try? String(contentsOf: file, encoding: .utf8) {
+                lines.append(String(text.prefix(80_000)))
+            } else {
+                lines.append("(unreadable)")
+            }
+        }
+        return lines
+    }
+
+    private static func newestCrashStamp() -> String? {
+        guard let file = crashCandidates(in: crashSearchRoots()).first else { return nil }
+        let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date.distantPast
+        return file.lastPathComponent + "|" + String(Int(date.timeIntervalSince1970))
+    }
+
+    private static func crashSearchRoots() -> [URL] {
+        var roots = crashReportRoots()
+        if let container = ContainerStore.resolveAppContainerPath(bundleID: AOVPatchTarget.aovVN.bundleID) {
+            let base = URL(fileURLWithPath: container, isDirectory: true)
+            roots.append(base.appendingPathComponent("Library/Logs", isDirectory: true))
+            roots.append(base.appendingPathComponent("Library/Caches", isDirectory: true))
+        }
+        return roots
+    }
+
+    private static func crashCandidates(in roots: [URL]) -> [URL] {
+        let cutoff = Date().addingTimeInterval(-2 * 24 * 60 * 60)
+        var found: [(URL, Date)] = []
+        let fm = FileManager.default
+        for root in roots {
+            guard let items = try? fm.contentsOfDirectory(
+                at: root,
+                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+            for item in items {
+                let name = item.lastPathComponent.lowercased()
+                let looksLikeCrash = name.hasSuffix(".ips") || name.hasSuffix(".crash") || name.contains("crash")
+                guard looksLikeCrash else { continue }
+                let values = try? item.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
+                guard values?.isRegularFile == true else { continue }
+                let date = values?.contentModificationDate ?? .distantPast
+                guard date >= cutoff else { continue }
+                if root.path.contains("CrashReporter") {
+                    let gameish = name.contains("kgth") || name.contains("arena") || name.contains("garena") || name.contains("lien") || name.contains("傳說")
+                    if !gameish && !name.contains("3105") { continue }
+                }
+                found.append((item, date))
+            }
+        }
+        return found.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
+    private static func redact(_ text: String) -> String {
+        let token = KeyAuthManager.licenseToken()
+        guard !token.isEmpty else { return text }
+        return text.replacingOccurrences(of: token, with: "[license]")
     }
 }
-func log(_ msg: String) { AppLog.shared.append("[3105] \(msg)") }
 
 // Retain the pipe for the app's lifetime so stdout/stderr stay redirected.
 private var logCapturePipe: Pipe?
@@ -38,9 +338,7 @@ func setupLogCapture() {
         if let text = String(data: data, encoding: .utf8) {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
-                DispatchQueue.main.async {
-                    AppLog.shared.append(trimmed)
-                }
+                AppLog.shared.append(trimmed)
             }
         }
     }

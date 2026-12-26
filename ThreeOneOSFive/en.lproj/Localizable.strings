@@ -353,6 +353,9 @@
 "logs.share" = "Share log";
 "logs.empty_title" = "No Log Entries";
 "logs.empty_message" = "Exploit and editor activity will appear here during this session.";
+"logs.send" = "Send log to the site";
+"logs.sending" = "Sending log...";
+"logs.send_footer" = "Sends the app log and any readable game crash file so the admin can read it on the site.";
 
 "browser.title" = "App Data Browser";
 "browser.workspace" = "3105 Workspace";
