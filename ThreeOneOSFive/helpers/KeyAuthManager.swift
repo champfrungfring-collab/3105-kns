@@ -62,11 +62,7 @@ final class KeyAuthManager: ObservableObject {
         hasStarted = true
         refreshDeviceID()
         guard !deviceUDID.isEmpty else {
-            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นไปติดตั้งโปรไฟล์ที่ การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์"
-            return
-        }
-        guard hasRealUDID else {
-            askForProfileInstall(removed: true)
+            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นติดตั้งโปรไฟล์ แล้วกลับมาที่แอป 3105"
             return
         }
         continueAfterUDID()
@@ -91,11 +87,11 @@ final class KeyAuthManager: ObservableObject {
     func openUDIDLink() {
         guard !isAuthorized else { return }
         let sid = currentUDIDSession()
-        guard let url = URL(string: Self.apiBase + "/getudid.php?sid=" + sid) else {
+        guard let url = URL(string: Self.apiBase + "/getudid.php?sid=" + sid + "&app=3105") else {
             statusText = "ที่อยู่ลิงก์รับ UDID ไม่ถูกต้อง"
             return
         }
-        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์ เพื่อติดตั้งโปรไฟล์รับ UDID"
+        statusText = "กดอนุญาต ติดตั้งโปรไฟล์ แล้วกลับมาที่แอป 3105"
         UIApplication.shared.open(url)
         startUDIDPolling()
     }
@@ -116,16 +112,21 @@ final class KeyAuthManager: ObservableObject {
         guard !isAuthorized else { return }
         refreshDeviceID()
         if hasRealUDID {
-            if !loadSavedKey().isEmpty {
-                continueAfterUDID()
+            if loadSavedKey().isEmpty {
+                if keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
+                }
+                return
             }
+            continueAfterUDID()
             return
         }
         if !deviceUDID.isEmpty {
-            askForProfileInstall(removed: true)
+            continueAfterUDID()
             return
         }
         checkUDIDSession()
+        startUDIDPolling()
     }
 
     func revalidateLicense() {
@@ -134,10 +135,6 @@ final class KeyAuthManager: ObservableObject {
         let saved = loadSavedKey()
         if deviceUDID.isEmpty || saved.isEmpty {
             requireUDIDAgain()
-            return
-        }
-        guard hasRealUDID else {
-            requireProfileAgain()
             return
         }
         verifyBoundDevice(savedKey: saved, allowFreshRebind: false)
@@ -238,8 +235,8 @@ final class KeyAuthManager: ObservableObject {
     private func continueAfterUDID() {
         refreshDeviceID()
         guard hasRealUDID, !deviceUDID.isEmpty else {
-            if !deviceUDID.isEmpty {
-                askForProfileInstall(removed: false)
+            if deviceUDID.isEmpty {
+                statusText = "กดลิงก์รับ UDID แล้วติดตั้งโปรไฟล์ แล้วกลับมาที่แอป 3105"
             }
             return
         }
@@ -250,11 +247,7 @@ final class KeyAuthManager: ObservableObject {
 
     private func verifyBoundDevice(savedKey: String, allowFreshRebind: Bool) {
         guard hasRealUDID, !deviceUDID.isEmpty else {
-            if !deviceUDID.isEmpty {
-                requireProfileAgain()
-            } else {
-                requireUDIDAgain()
-            }
+            requireUDIDAgain()
             return
         }
         isLoading = true
@@ -358,11 +351,10 @@ final class KeyAuthManager: ObservableObject {
     }
 
     private func refreshDeviceID() {
-        let markerInstalled = Self.profileMarkerInstalled()
         if let saved = readKeychain(Self.savedRealUDIDName), !saved.isEmpty {
             deviceUDID = saved
-            needsProfileInstall = !markerInstalled
-            hasRealUDID = markerInstalled
+            needsProfileInstall = false
+            hasRealUDID = true
             return
         }
         hasRealUDID = false
@@ -420,7 +412,7 @@ final class KeyAuthManager: ObservableObject {
     private func startUDIDPolling() {
         udidPollTask?.cancel()
         udidPollTask = Task { [weak self] in
-            for _ in 0..<40 {
+            for _ in 0..<120 {
                 if Task.isCancelled { return }
                 await self?.checkUDIDSession()
                 if self?.deviceUDID.isEmpty == false { return }
