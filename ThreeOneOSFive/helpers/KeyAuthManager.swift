@@ -62,7 +62,7 @@ final class KeyAuthManager: ObservableObject {
         hasStarted = true
         refreshDeviceID()
         guard !deviceUDID.isEmpty else {
-            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นไปติดตั้งโปรไฟล์ที่ การตั้งค่า > ทั่วไป"
+            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นไปติดตั้งโปรไฟล์ที่ การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์"
             return
         }
         guard hasRealUDID else {
@@ -95,7 +95,7 @@ final class KeyAuthManager: ObservableObject {
             statusText = "ที่อยู่ลิงก์รับ UDID ไม่ถูกต้อง"
             return
         }
-        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป เพื่อติดตั้งโปรไฟล์รับ UDID"
+        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์ เพื่อติดตั้งโปรไฟล์รับ UDID"
         UIApplication.shared.open(url)
         startUDIDPolling()
     }
@@ -107,7 +107,7 @@ final class KeyAuthManager: ObservableObject {
             statusText = "ที่อยู่ลิงก์โปรไฟล์ UDID ไม่ถูกต้อง"
             return
         }
-        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป เพื่อติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID"
+        statusText = "กดอนุญาต แล้วไปที่ การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์ เพื่อติดตั้งโปรไฟล์ KOENIGSEGG-KNS UDID"
         UIApplication.shared.open(url)
         startMarkerPolling()
     }
@@ -395,12 +395,17 @@ final class KeyAuthManager: ObservableObject {
             return false
         }
         var error: CFError?
-        if SecTrustEvaluateWithError(trust, &error) {
-            return true
+        // Installing the profile in VPN & Device Management adds the CA to the
+        // chain. Full trust is a separate switch, and this check only needs the
+        // profile to still be installed.
+        _ = SecTrustEvaluateWithError(trust, &error)
+        guard SecTrustGetCertificateCount(trust) >= 2,
+              let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              chain.count >= 2 else {
+            return false
         }
-        var result = SecTrustResultType.invalid
-        guard SecTrustEvaluate(trust, &result) == errSecSuccess else { return false }
-        return result == .proceed || result == .unspecified
+        let issuer = (SecCertificateCopySubjectSummary(chain[1]) as String?) ?? ""
+        return issuer.contains("KOENIGSEGG-KNS UDID CA")
     }
 
     private func currentUDIDSession() -> String {
