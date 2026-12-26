@@ -62,7 +62,7 @@ final class KeyAuthManager: ObservableObject {
         hasStarted = true
         refreshDeviceID()
         guard !deviceUDID.isEmpty else {
-            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นติดตั้งโปรไฟล์ แล้วกลับมาที่แอป 3105"
+            statusText = "กดลิงก์รับ UDID แล้วกดอนุญาต จากนั้นเปิด การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์ แล้วกดติดตั้งโปรไฟล์เอง"
             return
         }
         continueAfterUDID()
@@ -91,7 +91,7 @@ final class KeyAuthManager: ObservableObject {
             statusText = "ที่อยู่ลิงก์รับ UDID ไม่ถูกต้อง"
             return
         }
-        statusText = "กดอนุญาต ติดตั้งโปรไฟล์ แล้วกลับมาที่แอป 3105"
+        statusText = "กดอนุญาต แล้วเปิด การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์ แตะโปรไฟล์แล้วกดติดตั้งเอง"
         UIApplication.shared.open(url)
         startUDIDPolling()
     }
@@ -99,7 +99,7 @@ final class KeyAuthManager: ObservableObject {
     func openProfileLink() {
         guard !isAuthorized else { return }
         let sid = currentUDIDSession()
-        guard let url = URL(string: Self.apiBase + "/getudid.php?sid=" + sid + "&marker=1") else {
+        guard let url = URL(string: Self.apiBase + "/getudid.php?sid=" + sid + "&profile=1&app=3105") else {
             statusText = "ที่อยู่ลิงก์โปรไฟล์ UDID ไม่ถูกต้อง"
             return
         }
@@ -236,7 +236,7 @@ final class KeyAuthManager: ObservableObject {
         refreshDeviceID()
         guard hasRealUDID, !deviceUDID.isEmpty else {
             if deviceUDID.isEmpty {
-                statusText = "กดลิงก์รับ UDID แล้วติดตั้งโปรไฟล์ แล้วกลับมาที่แอป 3105"
+                statusText = "กดลิงก์รับ UDID แล้วติดตั้งโปรไฟล์ใน การตั้งค่า > ทั่วไป > การจัดการ VPN และอุปกรณ์"
             }
             return
         }
