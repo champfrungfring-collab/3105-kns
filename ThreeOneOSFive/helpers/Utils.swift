@@ -187,6 +187,10 @@ enum ClientLogSender {
         }
         if let newest = newestCrashStamp(),
            UserDefaults.standard.string(forKey: "kns.log.uploaded.crash") != newest {
+            let name = newest.split(separator: "|").first.map(String.init)?.lowercased() ?? ""
+            if name.contains("cpu_resource") || name.contains("diskwrites") || name.contains("resource") {
+                return "game-hang"
+            }
             return "game-crash"
         }
         return nil
@@ -196,7 +200,7 @@ enum ClientLogSender {
         if reason == "crash" {
             UserDefaults.standard.set(previousStamp(), forKey: "kns.log.uploaded.previous")
         }
-        if reason == "game-crash" || reason == "manual", let newest = newestCrashStamp() {
+        if reason == "game-crash" || reason == "game-hang" || reason == "manual", let newest = newestCrashStamp() {
             UserDefaults.standard.set(newest, forKey: "kns.log.uploaded.crash")
         }
         if reason == "crash" {
@@ -220,17 +224,39 @@ enum ClientLogSender {
             return lines
         }
         lines.append("game container: \(container)")
-        let ifix = URL(fileURLWithPath: container, isDirectory: true)
-            .appendingPathComponent("Documents/Resources/IFix", isDirectory: true)
+        let containerURL = URL(fileURLWithPath: container, isDirectory: true)
         for name in ["HeroSkin_1.bytes", "HeroSkin_2.bytes", "HeroSkin_3.bytes", "HeroSkin_4.bytes"] {
-            let file = ifix.appendingPathComponent(name)
-            if let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) {
-                let size = values.fileSize ?? 0
-                let stamp = values.contentModificationDate.map { ISO8601DateFormatter().string(from: $0) } ?? "-"
-                lines.append("\(name): \(size) bytes, \(stamp)")
-            } else {
+            let paths = AOVPatchService.findPayloadRelativePaths(in: containerURL, filename: name)
+            if paths.isEmpty {
                 lines.append("\(name): missing")
+                continue
             }
+            for relative in paths {
+                let file = containerURL.appendingPathComponent(relative)
+                if let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) {
+                    let size = values.fileSize ?? 0
+                    let stamp = values.contentModificationDate.map { ISO8601DateFormatter().string(from: $0) } ?? "-"
+                    lines.append("\(name): \(relative) \(size) bytes, \(stamp)")
+                } else {
+                    lines.append("\(name): \(relative) unreadable")
+                }
+            }
+        }
+        let docs = containerURL.appendingPathComponent("Documents", isDirectory: true)
+        let nowFile = docs.appendingPathComponent("kns-fn-now.txt")
+        if let nowText = try? String(contentsOf: nowFile, encoding: .utf8) {
+            let stamp = (try? nowFile.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                .map { ISO8601DateFormatter().string(from: $0) } ?? "-"
+            lines.append("function now: \(nowText.trimmingCharacters(in: .whitespacesAndNewlines)) @ \(stamp)")
+        } else {
+            lines.append("function now: missing")
+        }
+        let fnLog = docs.appendingPathComponent("kns-fn.log")
+        if let fnText = try? String(contentsOf: fnLog, encoding: .utf8), !fnText.isEmpty {
+            lines.append("===== functions =====")
+            lines.append(String(fnText.suffix(100_000)))
+        } else {
+            lines.append("function log: missing")
         }
         let roots = [
             URL(fileURLWithPath: container, isDirectory: true).appendingPathComponent("Library/Logs", isDirectory: true),
@@ -250,11 +276,15 @@ enum ClientLogSender {
     private static func crashFiles(in roots: [URL]) -> [String] {
         let files = crashCandidates(in: roots)
         guard !files.isEmpty else { return ["crash files: none readable"] }
-        var lines: [String] = ["crash files: \(files.count)"]
-        for file in files.prefix(3) {
-            lines.append("----- \(file.lastPathComponent) -----")
+        var lines: [String] = ["diagnostic files: \(files.count)"]
+        for file in files.prefix(6) {
+            let name = file.lastPathComponent.lowercased()
+            let kind = (name.contains("cpu_resource") || name.contains("diskwrites") || name.contains("resource"))
+                ? "resource"
+                : "crash"
+            lines.append("----- \(kind) \(file.lastPathComponent) -----")
             if let text = try? String(contentsOf: file, encoding: .utf8) {
-                lines.append(String(text.prefix(80_000)))
+                lines.append(String(text.prefix(40_000)))
             } else {
                 lines.append("(unreadable)")
             }
