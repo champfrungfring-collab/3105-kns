@@ -86,16 +86,12 @@ class AppLog: ObservableObject {
                 FileManager.default.createFile(atPath: url.path, contents: nil)
             }
             guard let handle = try? FileHandle(forWritingTo: url) else { return }
-            var size: UInt64 = 0
-            do {
-                _ = try handle.seekToEnd()
-                try handle.write(contentsOf: Data((line + "\n").utf8))
-                size = try handle.offset()
-            } catch {
-                try? handle.close()
-                return
+            defer { try? handle.close() }
+            handle.seekToEndOfFile()
+            if let data = (line + "\n").data(using: .utf8) {
+                handle.write(data)
             }
-            try? handle.close()
+            let size = (try? handle.offset()) ?? 0
             if size > 450_000, let text = try? String(contentsOf: url, encoding: .utf8) {
                 try? Self.clip(text, limit: 300_000).write(to: url, atomically: true, encoding: .utf8)
             }
@@ -145,41 +141,7 @@ enum ClientLogSender {
         return redact(lines.joined(separator: "\n"))
     }
 
-    private static let uploadLock = NSLock()
-    private static var isUploading = false
-    private static var isCheckingPending = false
-
-    private static func beginUpload() -> Bool {
-        uploadLock.lock()
-        defer { uploadLock.unlock() }
-        guard !isUploading else { return false }
-        isUploading = true
-        return true
-    }
-
-    private static func endUpload() {
-        uploadLock.lock()
-        isUploading = false
-        uploadLock.unlock()
-    }
-
-    private static func beginPendingCheck() -> Bool {
-        uploadLock.lock()
-        defer { uploadLock.unlock() }
-        guard !isCheckingPending, !isUploading else { return false }
-        isCheckingPending = true
-        return true
-    }
-
-    private static func endPendingCheck() {
-        uploadLock.lock()
-        isCheckingPending = false
-        uploadLock.unlock()
-    }
-
     static func send(reason: String) async -> String {
-        guard beginUpload() else { return "กำลังส่ง log อยู่ กรุณารอสักครู่" }
-        defer { endUpload() }
         let token = KeyAuthManager.licenseToken()
         guard !token.isEmpty else { return "ยังไม่มีสิทธิ์คีย์ จึงยังส่ง log ไม่ได้" }
         guard let url = URL(string: AOVPatchService.knsSourceBaseURL + "/api/log") else {
@@ -210,9 +172,7 @@ enum ClientLogSender {
     }
 
     static func sendPendingIfNeeded() {
-        guard beginPendingCheck() else { return }
         Task {
-            defer { endPendingCheck() }
             let reason = pendingReason()
             guard let reason else { return }
             let result = await send(reason: reason)
@@ -402,56 +362,16 @@ func setupLogCapture() {
         return
     }
 
-    let buffer = LogCaptureBuffer()
     pipe.fileHandleForReading.readabilityHandler = { handle in
         let data = handle.availableData
-        guard !data.isEmpty else {
-            handle.readabilityHandler = nil
-            appendCapturedLog(buffer.pending)
-            buffer.pending.removeAll()
-            try? handle.close()
-            return
+        guard !data.isEmpty else { return }
+        if let text = String(data: data, encoding: .utf8) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                AppLog.shared.append(trimmed)
+            }
         }
-        buffer.pending.append(data)
-        let completeCount = completeUTF8PrefixLength(buffer.pending)
-        guard completeCount > 0 else { return }
-        appendCapturedLog(buffer.pending.prefix(completeCount))
-        buffer.pending = Data(buffer.pending.dropFirst(completeCount))
     }
-}
-
-// Only touched from the pipe's serial readability handler.
-private final class LogCaptureBuffer {
-    var pending = Data()
-}
-
-private func appendCapturedLog(_ data: Data) {
-    guard !data.isEmpty else { return }
-    let text = String(decoding: data, as: UTF8.self)
-    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !trimmed.isEmpty {
-        AppLog.shared.append(trimmed)
-    }
-}
-
-/// Returns the byte count that ends on a UTF-8 boundary, holding back a trailing partial sequence.
-private func completeUTF8PrefixLength(_ data: Data) -> Int {
-    let bytes = [UInt8](data.suffix(3))
-    let total = data.count
-    guard !bytes.isEmpty else { return total }
-    for back in 1...bytes.count {
-        let byte = bytes[bytes.count - back]
-        if byte & 0xC0 == 0x80 { continue }
-        let expected: Int
-        switch byte {
-        case 0xC2...0xDF: expected = 2
-        case 0xE0...0xEF: expected = 3
-        case 0xF0...0xF4: expected = 4
-        default: return total
-        }
-        return back < expected ? total - back : total
-    }
-    return total
 }
 
 // MARK: - App Info
@@ -548,7 +468,8 @@ enum AppUpdateChecker {
     }
 
     static var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? "0"
     }
 

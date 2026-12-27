@@ -249,7 +249,9 @@ struct SettingsView: View {
     }
 
     private var appVersion: String {
-        AppUpdateChecker.currentVersion
+        Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "1.0"
     }
 
     private func versionLabel(
