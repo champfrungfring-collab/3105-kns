@@ -280,7 +280,7 @@ struct SettingsView: View {
             .tint(AppTheme.accent)
             .navigationTitle(language.text("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(content: settingsToolbar)
+            .toolbar { settingsToolbar }
         }
         .preferredColorScheme(.dark)
     }
