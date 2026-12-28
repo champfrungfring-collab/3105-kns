@@ -17,6 +17,7 @@ struct ThreeOneOSFiveApp: App {
 
     init() {
         AppLanguage.applyThaiDefaultIfNeeded()
+        AppLogNative.register()
         setupLogCapture()
         AppTheme.configureGlobalAppearance()
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")

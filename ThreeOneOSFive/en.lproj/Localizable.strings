@@ -668,9 +668,11 @@
 "settings.developer_mode" = "Developer Mode";
 "settings.developer_mode_footer" = "Developer Mode adds Files to the main navigation. Files can browse and modify application containers.";
 "settings.exploit_section" = "Kernel exploit";
+"settings.exploit_engine" = "Engine (this device)";
 "settings.exploit_fast_search" = "Fast pe_v1 search (64 MiB)";
 "settings.exploit_verbose_log" = "Verbose exploit log";
-"settings.exploit_section_footer" = "Full search matches upstream (slower, no round cap). Keep verbose log on to see [diag] lines showing where exploit stalls (OOB race, PCB rejects, kernel base scan, sandbox probe).";
+"settings.exploit_section_footer" = "iOS 26 and below: DarkSword pe_v1. Full search is slower but wider (no round cap). Verbose log shows [diag] for OOB, PCB, kernel base, sandbox.";
+"settings.exploit_section_footer_terminus" = "iOS 27+: Terminus (ANE). First run may take 1–5 minutes on a stable network. Reboot, wait ~2 minutes after unlock, keep the app open. Verbose log shows [terminus] and KASLR progress. Use Send log if it fails.";
 "wallpaper.package_details" = "Package Details";
 "wallpaper.package_files" = "%lld files";
 

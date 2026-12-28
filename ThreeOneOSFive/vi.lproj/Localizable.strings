@@ -668,9 +668,11 @@
 "settings.developer_mode" = "โหมดนักพัฒนา";
 "settings.developer_mode_footer" = "โหมดนักพัฒนาเพิ่มไฟล์ในแถบนำทางหลัก ไฟล์เรียกดูและแก้ container ของแอปได้";
 "settings.exploit_section" = "Kernel exploit";
+"settings.exploit_engine" = "เอนจิน (เครื่องนี้)";
 "settings.exploit_fast_search" = "ค้นหา pe_v1 แบบเร็ว (64 MiB)";
 "settings.exploit_verbose_log" = "Log exploit แบบละเอียด";
-"settings.exploit_section_footer" = "โหมดเต็มช้ากว่าแต่ครอบคลุมกว่า (ไม่จำกัดรอบ) เปิด verbose เพื่อดูบรรทัด [diag] ว่าติดขั้นตอนไหน: OOB race, PCB, kernel base, sandbox probe";
+"settings.exploit_section_footer" = "iOS 26 ลงไป: DarkSword pe_v1 โหมดเต็มช้ากว่าแต่กว้างกว่า เปิด verbose เพื่อดู [diag]";
+"settings.exploit_section_footer_terminus" = "iOS 27+: Terminus (ANE) ครั้งแรกอาจใช้ 1–5 นาที ต้องเน็ตนิ่ง รีบูตแล้วรอ ~2 นาทีหลังปลดล็อก อย่าปิดแอป เปิด verbose จะเห็น [terminus] ถ้าไม่ผ่านให้ Settings → ส่ง log";
 "wallpaper.package_details" = "รายละเอียดแพ็กเกจ";
 "wallpaper.package_files" = "%lld ไฟล์";
 

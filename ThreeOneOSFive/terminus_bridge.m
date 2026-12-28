@@ -9,6 +9,14 @@
 #import "terminus/krw/krw.h"
 #import "terminus/krw/sandbox_token.h"
 
+extern void kns_app_log_cstring(const char *line);
+
+static void MirrorTerminusLogLine(NSString *line) {
+    if (!line.length) return;
+    kns_app_log_cstring([[NSString stringWithFormat:@"[terminus] %@", line]
+        UTF8String]);
+}
+
 // A kernel session has to be closed by the process that opened it: an
 // interrupted one leaves kernel state redirected (the next session hangs
 // until a reboot, and on the socket carrier closing the app first can
@@ -132,6 +140,7 @@ const char *terminus_last_log_line(void) {
 
 static void RecordStatus(NSString *status) {
     NSLog(@"[Terminus] %@", status);
+    MirrorTerminusLogLine(status);
     @synchronized ([NSFileManager class]) {
         gLastStatus = [NSString stringWithFormat:@"%@ %@: %@",
             SysctlString("hw.machine") ?: @"?",
@@ -303,6 +312,7 @@ static int SandboxEscapeLocked(void) {
         // the counter is off for exactly that phase.
         krw_log_block_t logger = ^(NSString *line) {
             NSLog(@"[Terminus] %@", line);
+            MirrorTerminusLogLine(line);
             NoteLogLine(line);
             if ([line containsString:@"KASLR downloading exact"]) {
                 arm(NO);
@@ -429,6 +439,7 @@ static int OwnershipSession(uid_t owner, gid_t group,
               encoding:NSUTF8StringEncoding error:nil];
         krw_log_block_t logger = ^(NSString *line) {
             NSLog(@"[Terminus] %@", line);
+            MirrorTerminusLogLine(line);
             NoteLogLine(line);
         };
         int status = SessionInit(logger);
@@ -510,6 +521,7 @@ int terminus_bundle_window(int open) {
         }
         krw_log_block_t logger = ^(NSString *line) {
             NSLog(@"[Terminus] %@", line);
+            MirrorTerminusLogLine(line);
             NoteLogLine(line);
         };
         int status = SessionInit(logger);

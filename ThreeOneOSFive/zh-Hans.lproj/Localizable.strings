@@ -668,9 +668,11 @@
 "settings.developer_mode" = "开发者模式";
 "settings.developer_mode_footer" = "开发者模式会在主导航中添加“文件”。“文件”可以浏览和修改应用容器。";
 "settings.exploit_section" = "内核利用";
+"settings.exploit_engine" = "引擎（本机）";
 "settings.exploit_fast_search" = "快速 pe_v1 搜索 (64 MiB)";
 "settings.exploit_verbose_log" = "详细利用日志";
-"settings.exploit_section_footer" = "完整搜索较慢但范围更大（无轮次上限）。保持详细日志可查看 [diag] 行，了解卡在 OOB、PCB、内核基址或沙盒探测哪一步。";
+"settings.exploit_section_footer" = "iOS 26 及以下：DarkSword pe_v1。完整搜索较慢但更全面。";
+"settings.exploit_section_footer_terminus" = "iOS 27+：Terminus (ANE)。首次可能 1–5 分钟，需稳定网络；重启后解锁等待约 2 分钟并保持应用前台。详细日志含 [terminus]。";
 "wallpaper.package_details" = "软件包详情";
 "wallpaper.package_files" = "%lld 个文件";
 

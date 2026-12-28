@@ -28,6 +28,7 @@
 		3105A208 /* KernelExploit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A202; };
 		3105N200 /* ExploitPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105N100; };
 		3105R200 /* ExploitRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105R100; };
+		3105R202 /* AppLogNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105R201; };
 		3105J200 /* AntiDetection.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105J201; };
 		3105J204 /* DisplayIdentity.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105J203; };
 		3105J206 /* DisplayIdentityAttribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105J205; };
@@ -178,6 +179,7 @@
 		3105A202 /* KernelExploit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelExploit.swift; sourceTree = "<group>"; };
 		3105N100 /* ExploitPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploitPreferences.swift; sourceTree = "<group>"; };
 		3105R100 /* ExploitRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploitRouter.swift; sourceTree = "<group>"; };
+		3105R201 /* AppLogNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogNative.swift; sourceTree = "<group>"; };
 		3105J201 /* AntiDetection.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AntiDetection.m; sourceTree = "<group>"; };
 		3105J202 /* DisplayIdentity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DisplayIdentity.h; sourceTree = "<group>"; };
 		3105J203 /* DisplayIdentity.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = DisplayIdentity.m; sourceTree = "<group>"; };
@@ -416,6 +418,7 @@
 				3105A202 /* KernelExploit.swift */,
 				3105N100 /* ExploitPreferences.swift */,
 				3105R100 /* ExploitRouter.swift */,
+				3105R201 /* AppLogNative.swift */,
 				3105J201 /* AntiDetection.m */,
 				3105J202 /* DisplayIdentity.h */,
 				3105J203 /* DisplayIdentity.m */,
@@ -539,6 +542,7 @@
 				3105A208,
 				3105N200,
 				3105R200,
+				3105R202,
 				3105J200,
 				3105J204,
 				3105J206,
@@ -659,7 +663,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 10;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -675,7 +679,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 1.2.0;
 				OTHER_LDFLAGS = (
 
 				"-lz",
@@ -730,7 +734,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 10;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -746,7 +750,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 1.2.0;
 				OTHER_LDFLAGS = (
 
 				"-lz",

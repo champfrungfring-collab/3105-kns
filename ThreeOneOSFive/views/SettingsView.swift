@@ -83,13 +83,27 @@ struct SettingsView: View {
                 .listRowSeparatorTint(AppTheme.cardBorder)
 
                 Section {
-                    Toggle(isOn: $peV1FastSearch) {
-                        Label {
-                            Text(language.text("settings.exploit_fast_search"))
-                                .foregroundStyle(AppTheme.textPrimary)
-                        } icon: {
-                            Image(systemName: "hare.fill")
-                                .foregroundStyle(AppTheme.accent)
+                    LabeledContent {
+                        Text(ExploitRouter.logSummary(
+                            major: AppInfo.versionTuple.major,
+                            isA18Above: false
+                        ))
+                        .font(.caption.monospaced())
+                        .foregroundStyle(AppTheme.textMuted)
+                        .multilineTextAlignment(.trailing)
+                    } label: {
+                        Text(language.text("settings.exploit_engine"))
+                            .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    if ExploitPreferences.showsPeV1FastSearchToggle {
+                        Toggle(isOn: $peV1FastSearch) {
+                            Label {
+                                Text(language.text("settings.exploit_fast_search"))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                            } icon: {
+                                Image(systemName: "hare.fill")
+                                    .foregroundStyle(AppTheme.accent)
+                            }
                         }
                     }
                     Toggle(isOn: $verboseExploitLog) {
@@ -105,7 +119,7 @@ struct SettingsView: View {
                     Text(language.text("settings.exploit_section"))
                         .foregroundStyle(AppTheme.textMuted)
                 } footer: {
-                    Text(language.text("settings.exploit_section_footer"))
+                    Text(exploitSectionFooter)
                         .foregroundStyle(AppTheme.textMuted)
                 }
                 .listRowBackground(AppTheme.cardBackground)
@@ -211,9 +225,6 @@ struct SettingsView: View {
                                 .font(.caption.monospaced())
                                 .foregroundStyle(AppTheme.textMuted)
                         }
-                        Text("iOS 27.0.1")
-                            .font(.caption.monospaced())
-                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .padding(.vertical, 2)
                 } header: {
@@ -298,6 +309,13 @@ struct SettingsView: View {
         Bundle.main.object(forInfoDictionaryKey: "AppReleaseDisplayVersion") as? String
             ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? "1.0"
+    }
+
+    private var exploitSectionFooter: String {
+        if AppInfo.versionTuple.major >= 27 {
+            return language.text("settings.exploit_section_footer_terminus")
+        }
+        return language.text("settings.exploit_section_footer")
     }
 
     private func versionLabel(

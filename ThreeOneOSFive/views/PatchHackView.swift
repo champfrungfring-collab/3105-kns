@@ -81,6 +81,9 @@ struct PatchHackView: View {
             return language.text("patch_hack.status_working")
         }
         if appState.kernelExploitRunning {
+            if AppInfo.versionTuple.major >= 27 {
+                return "กำลังเริ่ม Terminus (1–5 นาที)…"
+            }
             return "กำลังเริ่มระบบ..."
         }
         if isScanning {
@@ -1389,8 +1392,11 @@ struct PatchHackView: View {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
         if appState.kernelExploitRunning {
-            overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
             let major = AppInfo.versionTuple.major
+            let waitHint = major >= 27
+                ? "กำลังเปิดสิทธิ์ (Terminus)…\nรีบูตแล้วรอ ~2 นาทีหลังปลดล็อก\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
+                : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
+            overlay = .loading(waitHint)
             let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
