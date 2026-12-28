@@ -289,6 +289,7 @@ struct PatchProjectsView: View {
                 )
             }
             .onAppear {
+                draftCoordinator.commitStagedDraftIfNeeded()
                 reloadWallpaperPackages()
                 consumeExternalImport()
 #if targetEnvironment(simulator)

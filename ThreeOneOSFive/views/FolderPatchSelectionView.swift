@@ -58,8 +58,8 @@ struct FolderPatchSelectionView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(language.text("patch.add_selected")) {
                         let selection = selectedCandidates
-                        dismiss()
                         onCreate(selection)
+                        DispatchQueue.main.async { dismiss() }
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(AppTheme.accent)

@@ -27,10 +27,14 @@ struct ContentView: View {
         )
         .preferredColorScheme(.dark)
         .onChange(of: patchDraftCoordinator.request?.id) { requestID in
-            if requestID != nil { activeUtility = .fullHub }
+            if requestID != nil { openFullHubSheetForDraftNavigation() }
         }
         .onChange(of: patchDraftCoordinator.importRequest?.id) { requestID in
-            if requestID != nil { activeUtility = .fullHub }
+            if requestID != nil { openFullHubSheetForDraftNavigation() }
+        }
+        .onChange(of: patchDraftCoordinator.awaitingHubForDraft) { awaiting in
+            guard awaiting else { return }
+            openFullHubSheetForDraftNavigation()
         }
         .sheet(item: $activeUtility) { sheet in
             switch sheet {
@@ -50,6 +54,18 @@ struct ContentView: View {
         }
         .patchStorePresentation(patchStore)
         .repositoryStorePresentation(repositoryStore, patchStore: patchStore)
+    }
+
+    /// Avoid presenting hub + patch editor while the files sheet is still dismissing (sheet bounce on iOS 16).
+    private func openFullHubSheetForDraftNavigation() {
+        if activeUtility == .files {
+            activeUtility = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                activeUtility = .fullHub
+            }
+            return
+        }
+        activeUtility = .fullHub
     }
 }
 
@@ -113,6 +129,9 @@ struct ThreeOneOSFiveHubView: View {
         }
         .onChange(of: patchDraftCoordinator.importRequest?.id) { requestID in
             if requestID != nil { tabNavigation.select(AppSection.installed.rawValue) }
+        }
+        .onChange(of: patchDraftCoordinator.awaitingHubForDraft) { awaiting in
+            if awaiting { tabNavigation.select(AppSection.installed.rawValue) }
         }
         .onChange(of: developerModeEnabled) { _ in
             tabNavigation.reconcileSelection(with: featureVisibility)

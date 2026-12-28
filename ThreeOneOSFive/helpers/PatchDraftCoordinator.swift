@@ -57,9 +57,30 @@ struct PatchImportRequest: Identifiable, Equatable {
 final class PatchDraftCoordinator: ObservableObject {
     @Published var request: PatchDraftRequest?
     @Published var importRequest: PatchImportRequest?
+    /// Staged from file browser so the hub sheet can open before the patch editor (iOS 16 single-sheet swap).
+    @Published private(set) var awaitingHubForDraft = false
+    private var stagedDraft: PatchProjectDraft?
 
     func present(_ draft: PatchProjectDraft) {
         request = PatchDraftRequest(draft: draft)
+    }
+
+    /// Queue a browser draft, open hub first, then call `commitStagedDraftIfNeeded()` from patch UI.
+    func stageFromBrowser(_ draft: PatchProjectDraft) {
+        stagedDraft = draft
+        awaitingHubForDraft = true
+    }
+
+    func commitStagedDraftIfNeeded() {
+        guard awaitingHubForDraft, let draft = stagedDraft else { return }
+        awaitingHubForDraft = false
+        stagedDraft = nil
+        request = PatchDraftRequest(draft: draft)
+    }
+
+    func cancelStagedDraft() {
+        awaitingHubForDraft = false
+        stagedDraft = nil
     }
 
     func clear() {

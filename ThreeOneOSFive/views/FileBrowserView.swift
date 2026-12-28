@@ -1284,7 +1284,7 @@ struct FileBrowserView: View {
                 )
                 DispatchQueue.main.async {
                     activityText = nil
-                    patchDraftCoordinator.present(draft)
+                    patchDraftCoordinator.stageFromBrowser(draft)
                 }
             } catch let error as PatchPackageError {
                 DispatchQueue.main.async {
