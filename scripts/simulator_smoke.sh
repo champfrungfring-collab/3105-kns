@@ -16,6 +16,14 @@ python3 scripts/pc_device_session_sim.py --matrix --quiet
 SIM_NAME="${SIMULATOR_NAME:-iPhone 16}"
 DERIVED="${DERIVED_DATA_PATH:-build-simulator}"
 
+CHOMA_INC="$ROOT/ThreeOneOSFive/XPF/external/ChOma/include"
+if [[ -f "$CHOMA_INC/choma" && ! -d "$CHOMA_INC/choma" ]]; then
+  rm -f "$CHOMA_INC/choma"
+fi
+if [[ ! -e "$CHOMA_INC/choma" ]]; then
+  ln -sf ../src "$CHOMA_INC/choma"
+fi
+
 echo "==> Build 3105 for iOS Simulator ($SIM_NAME)"
 xcodebuild \
   -project ThreeOneOSFive.xcodeproj \

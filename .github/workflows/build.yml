@@ -32,6 +32,9 @@ jobs:
 
       - name: Build 3105 (Release / iphoneos, unsigned)
         run: |
+          CHOMA_INC="ThreeOneOSFive/XPF/external/ChOma/include"
+          rm -f "$CHOMA_INC/choma"
+          ln -sf ../src "$CHOMA_INC/choma"
           xcodebuild \
             -project ThreeOneOSFive.xcodeproj \
             -scheme "3105" \
