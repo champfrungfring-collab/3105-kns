@@ -1351,14 +1351,17 @@ struct PatchHackView: View {
         }
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
-            let maxTicks = 180 // 45s timeout (250ms per tick)
+            let major = AppInfo.versionTuple.major
+            let maxTicks = major >= 26 ? 1200 : 180 // up to 300s on iOS 26+
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                return major >= 26
+                    ? "เริ่มระบบนานเกิน 5 นาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                    : "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
