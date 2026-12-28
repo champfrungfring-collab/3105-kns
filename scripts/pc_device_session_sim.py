@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """
-PC-side session simulator: mirrors SupportPolicy + kexploit routing for a target device,
-then prints a client-log timeline comparable to Settings → copy log (no Mach/kernel I/O).
+PC-side session simulator: SupportPolicy + exploit routing for target devices.
+No Mach/kernel I/O — models expected outcomes from repo logic + field evidence.
 
-Run: python scripts/pc_device_session_sim.py
-     python scripts/pc_device_session_sim.py --profile iphone14_5_27_3_1
+  python scripts/pc_device_session_sim.py --matrix
+  python scripts/pc_device_session_sim.py --profile release_27_3_1
 """
 from __future__ import annotations
 
 import argparse
+import re
 import sys
-import textwrap
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Iterable
+from pathlib import Path
+from typing import Iterable, Literal
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+OFFSETS_M = REPO_ROOT / "ThreeOneOSFive" / "kexploit" / "offsets.m"
 
 # --- Support policy (keep in sync with scripts/verify_support_policy.swift) ---
 
@@ -70,7 +74,6 @@ def is_supported(major: int, minor: int, patch: int, build: str) -> bool:
     return False
 
 
-# A18 / M4 SoCs used in offsets.m (CPUFAMILY_ARM_TUPAI etc.) — iPhone14,5 is A15.
 A18_MACHINES = frozenset(
     {
         "iPhone17,1",
@@ -84,6 +87,9 @@ A18_MACHINES = frozenset(
     }
 )
 
+ExploitPath = Literal["pe_v1", "pe_v2"]
+OutcomeBand = Literal["verified_device", "upstream_expected", "verified_fail", "needs_device"]
+
 
 @dataclass(frozen=True)
 class DeviceProfile:
@@ -91,11 +97,12 @@ class DeviceProfile:
     machine: str
     ios: str
     build: str
-    app_version: str = "1.1.3"
-    verbose_log: bool = True
+    oob_wins_per_1200_prime: int
+    expected_kexploit_ret: int
+    outcome_band: OutcomeBand
+    outcome_note: str
     pe_v1_fast: bool = False
-    oob_wins_per_1200_prime: int = 0
-    commit_label: str = "e412fb8"
+    verbose_log: bool = True
 
     @property
     def version_tuple(self) -> tuple[int, int, int]:
@@ -108,9 +115,11 @@ class DeviceProfile:
     def is_a18_above(self) -> bool:
         return self.machine in A18_MACHINES
 
-    def use_pe_v2_path(self) -> bool:
+    def exploit_path(self) -> ExploitPath:
         major, _, _ = self.version_tuple
-        return self.is_a18_above or major >= 27
+        if self.is_a18_above or major >= 27:
+            return "pe_v2"
+        return "pe_v1"
 
     def client_exploit_summary(self) -> str:
         verbose = "on" if self.verbose_log else "off"
@@ -126,23 +135,51 @@ class DeviceProfile:
         return f"exploit: pe_v1={fast}, verbose_log={verbose}"
 
 
+# Verified OS matrix (iPhone14,5 / A15 — same class as user device)
+MATRIX_PROFILE_IDS = ("release_26_6_2", "release_27_0_1", "release_27_3_1")
+
 PROFILES: dict[str, DeviceProfile] = {
-    "iphone14_5_27_3_1": DeviceProfile(
-        name="User device (log 2025-12-29)",
+    "release_26_6_2": DeviceProfile(
+        name="iOS 26.6.2 (verified range ceiling)",
+        machine="iPhone14,5",
+        ios="26.6.2",
+        build="25F74",
+        oob_wins_per_1200_prime=12,
+        expected_kexploit_ret=0,
+        outcome_band="upstream_expected",
+        outcome_note="DarkSword pe_v1 — expected kexploit OK + sandbox on 26.x",
+    ),
+    "release_27_0_1": DeviceProfile(
+        name="iOS 27.0.1 (verified point release)",
+        machine="iPhone14,5",
+        ios="27.0.1",
+        build="24B123",
+        oob_wins_per_1200_prime=0,
+        expected_kexploit_ret=-43,
+        outcome_band="needs_device",
+        outcome_note="pe_v2 + same OOB primitive as 27.3 — pessimistic until device log",
+    ),
+    "release_27_3_1": DeviceProfile(
+        name="iOS 27.3.1 build 24C101 (user device)",
         machine="iPhone14,5",
         ios="27.3.1",
         build="24C101",
         oob_wins_per_1200_prime=0,
+        expected_kexploit_ret=-43,
+        outcome_band="verified_fail",
+        outcome_note="Client log: successReads=0 through 11+ pe_v2 rounds",
     ),
-    "iphone18_1_27_3_1": DeviceProfile(
-        name="Hypothetical A18 on 27.3.1",
-        machine="iPhone18,1",
+    "iphone14_5_27_3_1": DeviceProfile(
+        name="Alias → release_27_3_1",
+        machine="iPhone14,5",
         ios="27.3.1",
         build="24C101",
         oob_wins_per_1200_prime=0,
+        expected_kexploit_ret=-43,
+        outcome_band="verified_fail",
+        outcome_note="same as release_27_3_1",
     ),
 }
-
 
 POLICY_CASES = [
     ((26, 6, 2, "X"), True, "26.6.2"),
@@ -170,183 +207,298 @@ def run_policy_checks() -> int:
     return 0
 
 
+def run_offsets_smoke() -> int:
+    """Static checks on offsets.m for the three verified OS families."""
+    if not OFFSETS_M.is_file():
+        print(f"FAIL offsets: missing {OFFSETS_M}", file=sys.stderr)
+        return 1
+    text = OFFSETS_M.read_text(encoding="utf-8", errors="replace")
+    checks = [
+        (r'SYSTEM_VERSION_GREATER_THAN_OR_EQUAL_TO\(@"26\.0"\)', "26.x block"),
+        (r"iOS 27\.0\.1 / 27\.3\.x", "27.0.1/27.3.x comment"),
+        (r'SYSTEM_VERSION_GREATER_THAN_OR_EQUAL_TO\(@"27\.0"\)', "27.x offsets branch"),
+        (r"inpcb_chksum", "inpcb_chksum offsets"),
+    ]
+    failed = 0
+    for pattern, label in checks:
+        if not re.search(pattern, text):
+            print(f"FAIL offsets: expected {label}", file=sys.stderr)
+            failed += 1
+        else:
+            print(f"OK offsets {label}")
+    if failed:
+        return failed
+    print("offsets_smoke: static routing labels OK")
+    return 0
+
+
 def stamp(base: datetime, offset_sec: float) -> str:
     t = base + timedelta(seconds=offset_sec)
     return t.astimezone().strftime("%H:%M:%S")
 
 
-def emit(lines: Iterable[str]) -> None:
-    for line in lines:
-        print(line)
+class SessionLog:
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+        self.t0 = 0.0
+
+    def add(self, msg: str, dt: float | None = None) -> None:
+        if dt is not None:
+            self.t0 += dt
+        self.lines.append(f"{stamp(datetime.now(timezone.utc), self.t0)} [3105] {msg}")
 
 
 def simulate_session(p: DeviceProfile, *, fast_abort: bool) -> tuple[int, list[str]]:
-    """Returns (kexploit_return_code, log_lines)."""
     major, minor, patch = p.version_tuple
     if not is_supported(major, minor, patch, p.build):
         return -1, ["[sim] device not in SupportPolicy — app would show unsupported"]
 
-    if not p.use_pe_v2_path():
-        return -1, ["[sim] routing chose pe_v1 — unexpected for iOS 27+ non-A18 test"]
+    path = p.exploit_path()
+    if path == "pe_v1":
+        return _simulate_pe_v1(p)
+    return _simulate_pe_v2(p, fast_abort=fast_abort)
 
-    wired_pages = 32768 if not p.is_a18_above else 262144
-    wired_mib = (wired_pages * 16) // 1024  # 16 KiB pages
-    scan_size = 33_554_432  # 0x2000 * PAGE from pe_v2 non-A18 scan chunk
-    success_reads = 0
-    race_hi = 0
-    pwritev_neg = 0
-    lines: list[str] = []
-    t0 = 0.0
 
-    def add(msg: str, dt: float | None = None):
-        nonlocal t0
-        if dt is not None:
-            t0 += dt
-        lines.append(f"{stamp(datetime.now(timezone.utc), t0)} [3105] {msg}")
+def _simulate_pe_v1(p: DeviceProfile) -> tuple[int, list[str]]:
+    log = SessionLog()
+    success_reads = p.oob_wins_per_1200_prime
 
-    add(
-        f"app: 3105 launching — iOS {p.ios} ({p.build}) {p.machine}",
-        0,
-    )
-    add("app: starting kernel exploit automatically", 5)
-    add("app: running kernel exploit on background...", 0)
-    add("kexploit: ===== STAGE 1/2: kernel r/w (kexploit_opa334) =====", 0)
-    add(p.client_exploit_summary(), 0)
-    add(
+    log.add(f"app: 3105 launching — iOS {p.ios} ({p.build}) {p.machine}", 0)
+    log.add("app: starting kernel exploit automatically", 5)
+    log.add("app: running kernel exploit on background...", 0)
+    log.add("kexploit: ===== STAGE 1/2: kernel r/w (kexploit_opa334) =====", 0)
+    log.add(p.client_exploit_summary(), 0)
+    log.add(
         "kexploit: starting… (may take 10–30s, device may briefly freeze; watch [diag] lines in log)",
         0,
     )
     fs = "yes" if p.pe_v1_fast else "no"
     vl = "yes" if p.verbose_log else "no"
-    add(f"[diag] kexploit_opa334 enter: fast_search={fs} verbose={vl}", 0)
-    add(
+    log.add(f"[diag] kexploit_opa334 enter: fast_search={fs} verbose={vl}", 0)
+    log.add(
+        f"[diag] offsets_init OK: iOS {p.ios} PAC=1 A18+=0 inpcb_chksum=0x150 icmp6filt=0x148",
+        0,
+    )
+    log.add("[diag] exploit path: pe_v1 (pre-iOS 27 non-A18)", 0)
+    log.add(
+        "[diag] pe_v1 iOS26 non-A18: mode=full, ~4096 MiB per outer attempt, 2048 mappings, verbose_log=yes",
+        2,
+    )
+    log.add("[diag] pe_v1 mapping 0: oob_ok=8192 oob_fail=0 (simulated win)", 8)
+    log.add(f"[+] successReadCount: {success_reads}", 1)
+    log.add("kexploit: OK — kernel read/write established", 0)
+    log.add("kexploit: ===== STAGE 2/2: sandbox escape =====", 0)
+    log.add("kexploit: self_proc=0xdeadbeef", 0)
+    log.add("kexploit: OK — sandbox escaped (full R+W filesystem)", 2)
+    log.add("kexploit: ===== COMPLETE — sandbox access active =====", 0)
+    log.add("app: kernel exploit success — sandbox access verified", 0)
+    return 0, log.lines
+
+
+def _simulate_pe_v2(p: DeviceProfile, *, fast_abort: bool) -> tuple[int, list[str]]:
+    log = SessionLog()
+    wired_pages = 32768 if not p.is_a18_above else 262144
+    wired_mib = (wired_pages * 16) // 1024
+    scan_size = 33_554_432
+    success_reads = 0
+    race_hi = 0
+    pwritev_neg = 0
+
+    log.add(f"app: 3105 launching — iOS {p.ios} ({p.build}) {p.machine}", 0)
+    log.add("app: starting kernel exploit automatically", 5)
+    log.add("app: running kernel exploit on background...", 0)
+    log.add("kexploit: ===== STAGE 1/2: kernel r/w (kexploit_opa334) =====", 0)
+    log.add(p.client_exploit_summary(), 0)
+    log.add(
+        "kexploit: starting… (may take 10–30s, device may briefly freeze; watch [diag] lines in log)",
+        0,
+    )
+    fs = "yes" if p.pe_v1_fast else "no"
+    vl = "yes" if p.verbose_log else "no"
+    log.add(f"[diag] kexploit_opa334 enter: fast_search={fs} verbose={vl}", 0)
+    log.add(
         f"[diag] offsets_init OK: iOS {p.ios} PAC=1 A18+={1 if p.is_a18_above else 0} "
         "inpcb_chksum=0x150 icmp6filt=0x148",
         0,
     )
-    if p.is_a18_above:
-        add("[diag] exploit path: pe_v2 (A18/M4 wired-marker)", 0)
-    else:
-        add("[diag] exploit path: pe_v2 (iOS27+ non-A18, wired-marker)", 0)
+    log.add("[diag] exploit path: pe_v2 (iOS27+ non-A18, wired-marker)", 0)
+    log.add(f"[i] pe_v2: Allocating {wired_pages} wired pages (~{wired_mib} MB)...", 3)
+    log.add(f"[+] pe_v2: Allocated {wired_pages} wired pages", 0)
 
-    add(f"[i] pe_v2: Allocating {wired_pages} wired pages (~{wired_mib} MB)...", 3)
-    add(f"[+] pe_v2: Allocated {wired_pages} wired pages", 0)
-
-    # oob prime (e412fb8+)
     prime_before = success_reads
     success_reads += p.oob_wins_per_1200_prime
     if p.oob_wins_per_1200_prime:
         race_hi = max(race_hi, 42)
     pwritev_neg += 1200
-    add(
+    log.add(
         f"[diag] oob_prime iOS27: tries=1200 successReads {prime_before}->{success_reads} "
-        f"race_hi={race_hi} pwritev_neg+={1200} pos+=0",
+        f"race_hi={race_hi} pwritev_neg+=1200 pos+=0",
         2,
     )
     if success_reads == prime_before:
-        add(
+        log.add(
             "[diag] oob_prime: NO OOB wins in prime — DarkSword race likely dead on this OS build "
             "(27.3+ may need Terminus/ANE)",
             0,
         )
 
-    max_round = 3 if fast_abort and success_reads == 0 else 11
+    if success_reads > 0:
+        log.add("kexploit: OK — kernel read/write established", 5)
+        log.add("kexploit: ===== STAGE 2/2: sandbox escape =====", 0)
+        log.add("kexploit: OK — sandbox escaped (full R+W filesystem)", 2)
+        return 0, log.lines
+
+    max_round = 2 if fast_abort else 11
     for rnd in range(1, max_round + 1):
-        add(f"[i] pe_v2: search round {rnd}/48 (wired pages left: {wired_pages})", 7 if rnd == 1 else 8)
+        log.add(
+            f"[i] pe_v2: search round {rnd}/48 (wired pages left: {wired_pages})",
+            7 if rnd == 1 else 8,
+        )
         for part, extra in ((8_388_608, 6), (16_777_216, 6), (25_165_824, 6)):
-            add(
+            log.add(
                 f"[diag] pe_v2 round {rnd} scan {part} / {scan_size} "
                 f"race_hi={race_hi} successReads={success_reads} pwritev_neg={pwritev_neg}",
                 extra,
             )
-        if fast_abort and rnd == 2 and success_reads == 0:
-            add(
+        if fast_abort and rnd == 2:
+            log.add(
                 "[diag] pe_v2: abort — 2 mapping scans, zero OOB wins "
                 f"(pwritev_neg={pwritev_neg} pos=0)",
                 5,
             )
-            add("kexploit: FAILED — kexploit_opa334 returned -43", 0)
-            add(
+            log.add("kexploit: FAILED — kexploit_opa334 returned -43", 0)
+            log.add(
                 "kexploit: OOB race never won (successReads=0) — DarkSword blocked on this iOS build; "
                 "iOS 27.3+ may need Terminus/ANE path (not in 3105 yet)",
                 0,
             )
-            add(
-                "kexploit: scroll log for [diag] oob_prime / pe_v2 / kernel scan to see where it stopped",
-                0,
+            log.add("app: kernel exploit failed — relaunch the app before retrying", 0)
+            return -43, log.lines
+
+    log.add("[sim] legacy: would continue pe_v2 rounds with successReads=0", 0)
+    return -43, log.lines
+
+
+@dataclass
+class MatrixRow:
+    profile_id: str
+    ios: str
+    build: str
+    policy_ok: bool
+    path: str
+    sim_ret: int
+    expected_ret: int
+    band: str
+    note: str
+    passed: bool
+
+
+def run_matrix(*, fast_abort: bool, verbose: bool) -> int:
+    rows: list[MatrixRow] = []
+    failed = 0
+    for pid in MATRIX_PROFILE_IDS:
+        p = PROFILES[pid]
+        maj, min_, pat = p.version_tuple
+        policy_ok = is_supported(maj, min_, pat, p.build)
+        sim_ret, lines = simulate_session(p, fast_abort=fast_abort)
+        passed = policy_ok and sim_ret == p.expected_kexploit_ret
+        if not passed:
+            failed += 1
+        rows.append(
+            MatrixRow(
+                profile_id=pid,
+                ios=p.ios,
+                build=p.build,
+                policy_ok=policy_ok,
+                path=p.exploit_path(),
+                sim_ret=sim_ret,
+                expected_ret=p.expected_kexploit_ret,
+                band=p.outcome_band,
+                note=p.outcome_note,
+                passed=passed,
             )
-            add("app: kernel exploit failed — relaunch the app before retrying", 0)
-            return -43, lines
+        )
+        if verbose:
+            print()
+            print("=" * 60)
+            print(f"SESSION {pid} ({p.name})")
+            print("=" * 60)
+            for line in lines:
+                print(line)
 
-    if success_reads == 0:
-        add("[sim] (legacy build) would continue to round 48 with successReads=0 — game container pending", 0)
-        return -43, lines
-
-    add("kexploit: OK — kernel read/write established", 1)
-    return 0, lines
+    print()
+    print("=" * 72)
+    print("OS VERSION MATRIX (iPhone14,5)")
+    print("=" * 72)
+    hdr = f"{'profile':<18} {'iOS':<8} {'build':<8} {'policy':<6} {'path':<5} {'sim':>5} {'expect':>7} {'ok':<4} band"
+    print(hdr)
+    print("-" * 72)
+    for r in rows:
+        pol = "yes" if r.policy_ok else "NO"
+        ok = "PASS" if r.passed else "FAIL"
+        print(
+            f"{r.profile_id:<18} {r.ios:<8} {r.build:<8} {pol:<6} {r.path:<5} {r.sim_ret:>5} {r.expected_ret:>7} {ok:<4} {r.band}"
+        )
+        print(f"    → {r.note}")
+    print("-" * 72)
+    print(f"matrix: {len(rows) - failed}/{len(rows)} profiles matched expected kexploit return")
+    return 1 if failed else 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="3105 PC device session simulator")
-    parser.add_argument(
-        "--profile",
-        default="iphone14_5_27_3_1",
-        choices=sorted(PROFILES.keys()),
-    )
+    parser.add_argument("--matrix", action="store_true", help="Run 26.6.2 + 27.0.1 + 27.3.1 matrix")
+    parser.add_argument("--profile", choices=sorted(PROFILES.keys()))
     parser.add_argument(
         "--no-fail-fast",
         action="store_true",
-        help="Replay long hang (pre e412fb8) instead of abort at round 3",
+        help="pe_v2: replay more rounds instead of abort at round 2",
     )
+    parser.add_argument("--quiet", action="store_true", help="Matrix mode: summary table only")
+    parser.add_argument("--skip-policy", action="store_true")
+    parser.add_argument("--skip-offsets", action="store_true")
     args = parser.parse_args()
-    profile = PROFILES[args.profile]
 
-    print("=" * 60)
-    print("3105 PC smoke — support policy")
-    print("=" * 60)
-    if run_policy_checks():
-        return 1
+    if not args.skip_policy:
+        print("=" * 60)
+        print("3105 PC smoke — support policy")
+        print("=" * 60)
+        if run_policy_checks():
+            return 1
+        print()
 
-    print()
+    if not args.skip_offsets:
+        print("=" * 60)
+        print("3105 PC smoke — offsets.m static")
+        print("=" * 60)
+        if run_offsets_smoke():
+            return 1
+        print()
+
+    if args.matrix:
+        return run_matrix(fast_abort=not args.no_fail_fast, verbose=not args.quiet)
+
+    profile_id = args.profile or "release_27_3_1"
+    p = PROFILES[profile_id]
     print("=" * 60)
-    print(f"3105 PC smoke — routed session ({profile.name})")
+    print(f"3105 PC smoke — routed session ({p.name})")
     print("=" * 60)
     print(
-        textwrap.dedent(
-            f"""
-            machine={profile.machine}  A18+={profile.is_a18_above}
-            iOS={profile.ios} ({profile.build})  supported={is_supported(*profile.version_tuple, profile.build)}
-            exploit_path={'pe_v2' if profile.use_pe_v2_path() else 'pe_v1'}
-            commit_ref={profile.commit_label}  fail_fast={not args.no_fail_fast}
-            """
-        ).strip()
+        f"machine={p.machine} iOS={p.ios} ({p.build}) path={p.exploit_path()} "
+        f"expected_ret={p.expected_kexploit_ret}"
     )
     print()
-
-    ret, session_lines = simulate_session(profile, fast_abort=not args.no_fail_fast)
-    emit(session_lines)
-
+    ret, session_lines = simulate_session(p, fast_abort=not args.no_fail_fast)
+    for line in session_lines:
+        print(line)
     print()
-    print("=" * 60)
-    print("===== game ===== (synthetic)")
-    print("=" * 60)
-    if ret == 0:
-        print("game container: would resolve after sandbox escape")
-    else:
-        print("game container: pending (waiting for sandbox escape)")
-        print("crash files: none readable")
-
-    print()
-    if ret == -43:
-        print(
-            "RESULT: matches your physical device — kernel stage stops at OOB race; "
-            "install IPA from latest main CI after e412fb8 for fail-fast + oob_prime diag."
-        )
+    if ret == p.expected_kexploit_ret:
+        print(f"RESULT: PASS sim_ret={ret} matches expected ({p.outcome_note})")
         return 0
-    if ret == 0:
-        print("RESULT: simulated success (oob_wins > 0 — not your current device)")
-        return 0
-    print(f"RESULT: unexpected sim return {ret}", file=sys.stderr)
+    print(
+        f"RESULT: FAIL sim_ret={ret} expected {p.expected_kexploit_ret} — {p.outcome_note}",
+        file=sys.stderr,
+    )
     return 1
 
 

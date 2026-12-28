@@ -59,6 +59,7 @@ struct Case {
 }
 
 let cases: [Case] = [
+    // Verified matrix (must stay aligned with scripts/pc_device_session_sim.py MATRIX_PROFILE_IDS)
     Case(major: 26, minor: 6, patch: 2, build: "X", expect: true, name: "26.6.2"),
     Case(major: 26, minor: 6, patch: 3, build: "X", expect: false, name: "26.6.3 rejected"),
     Case(major: 27, minor: 0, patch: 1, build: "24B123", expect: true, name: "27.0.1"),
