@@ -679,6 +679,10 @@
 "patch_hack.title" = "KOENIGSEGG-KNS";
 "patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "就绪";
+"patch_hack.status_need_system" = "尚未开启系统权限";
+"patch_hack.prepare_system_button" = "开启系统权限";
+"patch_hack.prepare_system_hint" = "请先点此步骤，等待状态变为就绪（iOS 27 可能需要 1–5 分钟），再点补丁。";
+"patch_hack.need_system_before_patch" = "请先点「开启系统权限」并等待成功，再应用补丁。";
 "patch_hack.status_scanning" = "扫描中";
 "patch_hack.status_working" = "处理中";
 "patch_hack.status_patched" = "已注入";

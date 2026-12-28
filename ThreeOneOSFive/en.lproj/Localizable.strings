@@ -679,6 +679,10 @@
 "patch_hack.title" = "KOENIGSEGG-KNS";
 "patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "Ready";
+"patch_hack.status_need_system" = "System access not started";
+"patch_hack.prepare_system_button" = "Enable system access";
+"patch_hack.prepare_system_hint" = "Run this first and wait until status shows Ready (iOS 27 may take 1–5 minutes), then tap Patch.";
+"patch_hack.need_system_before_patch" = "Tap Enable system access and wait for success before patching.";
 "patch_hack.status_scanning" = "Scanning";
 "patch_hack.status_working" = "Working";
 "patch_hack.status_patched" = "Patched";

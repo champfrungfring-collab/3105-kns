@@ -60,6 +60,17 @@ struct PatchHackView: View {
         selectedCount == targets.count && !targets.isEmpty
     }
 
+    /// Kernel / Terminus must finish before patch writes game data (patch must not start exploit).
+    private var needsSystemAccessBeforePatch: Bool {
+        appState.kernelExploitApplicable
+            && !appState.exploitStatus.isSuccess
+            && !appState.exploitStatus.isFailed
+    }
+
+    private var patchAllowed: Bool {
+        selectedCount > 0 && !needsSystemAccessBeforePatch && !isWorking
+    }
+
     private var deviceIdentifierLabel: String {
         if !keyAuth.deviceUDID.isEmpty {
             return keyAuth.deviceUDID
@@ -95,6 +106,9 @@ struct PatchHackView: View {
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
             return "เริ่มระบบไม่สำเร็จ"
         }
+        if needsSystemAccessBeforePatch {
+            return language.text("patch_hack.status_need_system")
+        }
         if inspection.isApplied {
             return language.text("patch_hack.status_patched")
         }
@@ -105,7 +119,7 @@ struct PatchHackView: View {
         if !appState.isSupported || (appState.kernelExploitApplicable && appState.exploitStatus.isFailed) {
             return PatchHackPalette.restoreText
         }
-        if isWorking || isScanning || appState.kernelExploitRunning {
+        if needsSystemAccessBeforePatch || isWorking || isScanning || appState.kernelExploitRunning {
             return PatchHackPalette.warnAmber
         }
         return PatchHackPalette.neon
@@ -613,6 +627,41 @@ struct PatchHackView: View {
 
     private var actionButtons: some View {
         VStack(spacing: 12) {
+            if needsSystemAccessBeforePatch {
+                Button(action: prepareSystemAccess) {
+                    HStack(spacing: 8) {
+                        if appState.kernelExploitRunning {
+                            ProgressView()
+                                .tint(PatchHackPalette.neon)
+                        } else {
+                            Image(systemName: "lock.open.fill")
+                                .font(.body.weight(.bold))
+                        }
+                        Text(language.text("patch_hack.prepare_system_button"))
+                            .font(.headline.weight(.bold))
+                    }
+                    .foregroundStyle(PatchHackPalette.neon)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(PatchHackPalette.neonDim)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .strokeBorder(PatchHackPalette.neonBorder, lineWidth: 1.2)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(isWorking || appState.kernelExploitRunning)
+
+                Text(language.text("patch_hack.prepare_system_hint"))
+                    .font(.caption)
+                    .foregroundStyle(PatchHackPalette.textMuted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Button(action: applySelectedPatch) {
                 HStack(spacing: 8) {
                     if isWorking {
@@ -643,10 +692,10 @@ struct PatchHackView: View {
                     radius: 16,
                     y: 6
                 )
-                .opacity(selectedCount > 0 && !isWorking ? 1.0 : 0.55)
+                .opacity(patchAllowed ? 1.0 : 0.55)
             }
             .buttonStyle(.plain)
-            .disabled(selectedCount == 0 || isWorking)
+            .disabled(!patchAllowed)
 
             Button(action: restoreOriginalFiles) {
                 HStack(spacing: 8) {
@@ -1443,6 +1492,28 @@ struct PatchHackView: View {
         return nil
     }
 
+    private func prepareSystemAccess() {
+        guard !isWorking, !appState.kernelExploitRunning else { return }
+        isWorking = true
+        Task {
+            if let blockerMessage = await waitForSystemReadyIfNeeded() {
+                await MainActor.run {
+                    isWorking = false
+                    overlay = .error(
+                        title: language.text("patch_hack.apply_failed_title"),
+                        message: blockerMessage
+                    )
+                }
+                return
+            }
+            await MainActor.run {
+                isWorking = false
+                overlay = nil
+                scheduleInspectionIfReady(userInitiated: true)
+            }
+        }
+    }
+
     private func syncOnlinePayloadIfNeeded(_ useOnline: Bool) async {
         guard useOnline else { return }
         let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
@@ -1461,46 +1532,18 @@ struct PatchHackView: View {
 
     private func applySelectedPatch() {
         guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
+        guard !needsSystemAccessBeforePatch else {
+            overlay = .error(
+                title: language.text("patch_hack.apply_failed_title"),
+                message: language.text("patch_hack.need_system_before_patch")
+            )
+            return
+        }
         isWorking = true
         let useOnline = onlineUpdateEnabled
         overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
         Task {
             await syncOnlinePayloadIfNeeded(useOnline)
-
-            if !appState.exploitStatus.isSuccess {
-                let quickOutcome = await Task.detached(priority: .userInitiated) {
-                    Result { try AOVPatchService.apply() }
-                }.value
-                if case .success(let patchOutcome) = quickOutcome {
-                    let refreshedStatus = AOVPatchService.currentPayloadStatus()
-                    await MainActor.run {
-                        isWorking = false
-                        onlineStatus = refreshedStatus
-                        inspection = AOVTargetInspection(
-                            isInstalled: true,
-                            isApplied: true,
-                            matchedPaths: patchOutcome.patchedPaths
-                        )
-                        overlay = .patchSuccess
-                    }
-                    return
-                }
-            }
-
-            if let blockerMessage = await waitForSystemReadyIfNeeded() {
-                await MainActor.run {
-                    isWorking = false
-                    overlay = .error(
-                        title: language.text("patch_hack.apply_failed_title"),
-                        message: blockerMessage
-                    )
-                }
-                return
-            }
-
-            await MainActor.run {
-                overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
-            }
 
             let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
                 let applyResult: Result<AOVPatchOutcome, Error> = Result {
@@ -1537,39 +1580,16 @@ struct PatchHackView: View {
 
     private func restoreOriginalFiles() {
         guard !isWorking else { return }
+        guard !needsSystemAccessBeforePatch else {
+            overlay = .error(
+                title: language.text("patch_hack.restore_failed_title"),
+                message: language.text("patch_hack.need_system_before_patch")
+            )
+            return
+        }
         isWorking = true
         overlay = .loading(language.text("patch_hack.loading_restore"))
         Task {
-            if !appState.exploitStatus.isSuccess {
-                let quickRestore = await Task.detached(priority: .userInitiated) {
-                    Result { try AOVPatchService.restore() }
-                }.value
-                if case .success = quickRestore {
-                    let inspected = AOVPatchService.inspect()
-                    await MainActor.run {
-                        isWorking = false
-                        inspection = inspected
-                        overlay = .restoreSuccess
-                    }
-                    return
-                }
-            }
-
-            if let blockerMessage = await waitForSystemReadyIfNeeded() {
-                await MainActor.run {
-                    isWorking = false
-                    overlay = .error(
-                        title: language.text("patch_hack.restore_failed_title"),
-                        message: blockerMessage
-                    )
-                }
-                return
-            }
-
-            await MainActor.run {
-                overlay = .loading(language.text("patch_hack.loading_restore"))
-            }
-
             let (outcome, updatedInspection) = await Task.detached(priority: .userInitiated) {
                 let restoreResult: Result<Void, Error> = Result {
                     try AOVPatchService.restore()

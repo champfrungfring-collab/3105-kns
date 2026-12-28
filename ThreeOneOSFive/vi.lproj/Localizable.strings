@@ -679,6 +679,10 @@
 "patch_hack.title" = "KOENIGSEGG-KNS";
 "patch_hack.subtitle" = "https://t.me/koenigseggadmin";
 "patch_hack.status_ready" = "พร้อม";
+"patch_hack.status_need_system" = "ยังไม่เปิดสิทธิ์ระบบ";
+"patch_hack.prepare_system_button" = "เปิดสิทธิ์ระบบ";
+"patch_hack.prepare_system_hint" = "กดขั้นตอนนี้ก่อน รอจนสถานะเป็นพร้อม (iOS 27 อาจใช้ 1–5 นาที) แล้วค่อยกดแพตช์";
+"patch_hack.need_system_before_patch" = "กด «เปิดสิทธิ์ระบบ» และรอให้สำเร็จก่อน แล้วค่อยแพตช์";
 "patch_hack.status_scanning" = "กำลังสแกน";
 "patch_hack.status_working" = "กำลังทำงาน";
 "patch_hack.status_patched" = "แพตช์แล้ว";
