@@ -163,7 +163,7 @@ struct SettingsView: View {
                         Text("iOS 26").foregroundStyle(AppTheme.textPrimary)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("iOS 27.0 reference betas")
+                        Text("iOS 27.0")
                             .font(.body.weight(.medium))
                             .foregroundStyle(AppTheme.textPrimary)
                         ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { version in
@@ -173,14 +173,6 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.vertical, 2)
-
-                    LabeledContent {
-                        Text(ExploitSupportPolicy.verifiedIOS27Range)
-                            .font(.subheadline.monospaced())
-                            .foregroundStyle(AppTheme.textMuted)
-                    } label: {
-                        Text("iOS 27").foregroundStyle(AppTheme.textPrimary)
-                    }
                 } header: {
                     Text(language.text("settings.verified_versions"))
                         .foregroundStyle(AppTheme.textMuted)
