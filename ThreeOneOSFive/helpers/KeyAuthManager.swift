@@ -134,6 +134,8 @@ final class KeyAuthManager: ObservableObject {
         refreshDeviceID()
         let saved = loadSavedKey()
         if deviceUDID.isEmpty || saved.isEmpty {
+            // หลังเปิดคีย์สำเร็จ อย่าตัด session ทันทีถ้าอ่าน keychain ชั่วคราวไม่ได้
+            if !Self.licenseToken().isEmpty { return }
             requireUDIDAgain()
             return
         }
@@ -192,6 +194,9 @@ final class KeyAuthManager: ObservableObject {
                 let valid = (json["valid"] as? Bool) ?? false
                 let message = (json["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 if !valid {
+                    if self.isAuthorized && !Self.licenseToken().isEmpty {
+                        return
+                    }
                     self.isAuthorized = false
                     self.statusText = message.isEmpty ? "คีย์ใช้ไม่ได้" : message
                     return
@@ -278,11 +283,17 @@ final class KeyAuthManager: ObservableObject {
                 let status = (json["udid_status"] as? String) ?? "none"
                 if status == "none" {
                     if savedKey.isEmpty || allowFreshRebind {
+                        if self.isAuthorized && !Self.licenseToken().isEmpty {
+                            return
+                        }
                         self.isAuthorized = false
                         self.statusText = "ใส่คีย์ที่ได้รับจากร้านเพื่อเปิดใช้งาน"
                         if allowFreshRebind && !savedKey.isEmpty {
                             self.activate(savedKey)
                         }
+                        return
+                    }
+                    if self.isAuthorized && !Self.licenseToken().isEmpty {
                         return
                     }
                     self.requireUDIDAgain()

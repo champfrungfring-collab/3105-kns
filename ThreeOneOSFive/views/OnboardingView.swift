@@ -17,6 +17,7 @@ struct OnboardingView: View {
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.vietnamese.rawValue
     @State private var step: OnboardingStep = .language
     @State private var navigationDirection: OnboardingNavigationDirection = .forward
+    @State private var advanceLocked = false
     var onComplete: () -> Void
 
     private var language: AppLanguage { AppLanguage(rawValue: languageCode) ?? .english }
@@ -433,13 +434,7 @@ struct OnboardingView: View {
             .buttonStyle(ObsidianSecondaryButtonStyle())
         }
 
-        Button {
-            if let nextStep = step.next {
-                navigate(to: nextStep, direction: .forward)
-            } else {
-                onComplete()
-            }
-        } label: {
+        Button(action: advanceStep) {
             HStack(spacing: 6) {
                 Text(language.text(step == .install ? "common.finish" : "common.next"))
                 if step != .install {
@@ -451,6 +446,21 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(ObsidianPrimaryButtonStyle())
+        .disabled(advanceLocked)
+        .opacity(advanceLocked ? 0.55 : 1.0)
+    }
+
+    private func advanceStep() {
+        guard !advanceLocked else { return }
+        advanceLocked = true
+        if let nextStep = step.next {
+            navigate(to: nextStep, direction: .forward)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) {
+                advanceLocked = false
+            }
+        } else {
+            onComplete()
+        }
     }
 
     private func navigate(to destination: OnboardingStep, direction: OnboardingNavigationDirection) {

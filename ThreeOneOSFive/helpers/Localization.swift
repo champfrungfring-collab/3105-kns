@@ -47,10 +47,19 @@ private struct AppLanguageEnvironmentKey: EnvironmentKey {
     static let defaultValue = AppLanguage.vietnamese
 }
 
+private struct OnboardingPresentationKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var appLanguage: AppLanguage {
         get { self[AppLanguageEnvironmentKey.self] }
         set { self[AppLanguageEnvironmentKey.self] = newValue }
+    }
+
+    var onboardingIsPresented: Bool {
+        get { self[OnboardingPresentationKey.self] }
+        set { self[OnboardingPresentationKey.self] = newValue }
     }
 }
 

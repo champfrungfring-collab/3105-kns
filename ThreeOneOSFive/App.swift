@@ -40,6 +40,7 @@ struct ThreeOneOSFiveApp: App {
                         .environmentObject(repositoryStore)
                         .environment(\.appLanguage, language)
                         .environment(\.locale, language.locale)
+                        .environment(\.onboardingIsPresented, showOnboarding)
                         .opacity(showOnboarding ? 0 : 1)
                         .allowsHitTesting(!showOnboarding)
 
@@ -95,7 +96,9 @@ struct ThreeOneOSFiveApp: App {
                     keyAuth.refreshUDIDIfNeeded()
                     return
                 }
-                keyAuth.revalidateLicense()
+                if !showOnboarding {
+                    keyAuth.revalidateLicense()
+                }
                 ClientLogSender.sendPendingIfNeeded()
                 guard !showOnboarding else { return }
                 appState.detectSupport()

@@ -12,6 +12,7 @@ private enum PatchHackUtilitySheet: String, Identifiable {
 
 struct ContentView: View {
     @Environment(\.appLanguage) private var language
+    @Environment(\.onboardingIsPresented) private var onboardingIsPresented
     @EnvironmentObject private var patchDraftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var patchStore: PatchProjectStore
     @EnvironmentObject private var repositoryStore: PackageRepositoryStore
@@ -58,6 +59,7 @@ struct ContentView: View {
 
     /// Avoid presenting hub + patch editor while the files sheet is still dismissing (sheet bounce on iOS 16).
     private func openFullHubSheetForDraftNavigation() {
+        guard !onboardingIsPresented else { return }
         if activeUtility == .files {
             activeUtility = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
