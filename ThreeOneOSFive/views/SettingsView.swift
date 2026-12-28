@@ -174,6 +174,15 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 2)
 
+                    LabeledContent {
+                        Text(ExploitSupportPolicy.verifiedIOS27Range)
+                            .font(.subheadline.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
+                    } label: {
+                        Text("iOS 27").foregroundStyle(AppTheme.textPrimary)
+                    }
+
+                    if !ExploitSupportPolicy.recognizedNewerReleases.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Detected releases")
@@ -201,6 +210,7 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.vertical, 6)
+                    }
                 } header: {
                     Text(language.text("settings.verified_versions"))
                         .foregroundStyle(AppTheme.textMuted)

@@ -60,14 +60,14 @@
 "dashboard.device_name" = "ชื่ออุปกรณ์";
 "dashboard.hardware_model" = "รุ่นฮาร์ดแวร์";
 "dashboard.access_footer" = "ระบบจะรายงานว่าสำเร็จเมื่อไฟล์ระบบเปิดได้ทั้งอ่านและเขียน";
-"dashboard.unsupported_footer" = "iOS %@ (%@) อยู่นอกช่วงที่ตรวจสอบแล้ว รองรับ: iOS 17.0–17.7.x, iOS 18.0–18.7.1, iOS 26.0–26.6.1, iOS 27.0 Developer Beta 1–4 และ Public Beta 1–2";
+"dashboard.unsupported_footer" = "iOS %@ (%@) อยู่นอกช่วงที่ตรวจสอบแล้ว รองรับ: iOS 17.0–17.7.x, iOS 18.0–18.7.1, iOS 26.0–26.6.2, iOS 27.0 Developer Beta 1–4 และ Public Beta 1–2, iOS 27.0.1 และ iOS 27.3.1";
 "dashboard.app_browser" = "เรียกดูข้อมูลแอป";
 "dashboard.browser" = "ตัวเรียกดูไฟล์";
 "dashboard.open_browser" = "เปิดตัวเรียกดูไฟล์";
 "dashboard.browser_footer" = "เรียกดูและอ่านข้อมูลจากทุกแอปและ system container บนเครื่องนี้";
 "dashboard.device_actions_warning" = "บันทึกการเปลี่ยนแปลงก่อนรีสตาร์ทเครื่อง";
 "dashboard.unsupported_device" = "อุปกรณ์ไม่รองรับ";
-"dashboard.unsupported_message" = "ยังไม่รองรับ iOS %@\n\nเวอร์ชันที่รองรับตอนนี้:\n• iOS 17.0–17.7.x\n• iOS 18.0–18.7.1\n• iOS 26.0–26.6.1\n• iOS 27.0 Developer Beta 1–4\n• iOS 27.0 Public Beta 1–2";
+"dashboard.unsupported_message" = "ยังไม่รองรับ iOS %@\n\nเวอร์ชันที่รองรับตอนนี้:\n• iOS 17.0–17.7.x\n• iOS 18.0–18.7.1\n• iOS 26.0–26.6.2\n• iOS 27.0 Developer Beta 1–4\n• iOS 27.0 Public Beta 1–2\n• iOS 27.0.1\n• iOS 27.3.1";
 "dashboard.installation" = "การติดตั้ง";
 "dashboard.kernel_status" = "สถานะเคอร์เนล";
 "dashboard.kernel_running" = "กำลังเปิดใช้…";
@@ -263,7 +263,7 @@
 "settings.beta_build" = "Beta %lld · %@";
 "settings.developer_beta_build" = "Developer Beta %lld · %@";
 "settings.developer_public_beta_build" = "Developer Beta %lld / Public Beta %lld · %@";
-"settings.supported_range_summary" = "ตรวจสอบแล้ว: iOS 17.0–17.7.x, iOS 18.0–18.7.1, iOS 26.0–26.6.1, iOS 27.0 Developer Beta 1–4 และ Public Beta 1–2";
+"settings.supported_range_summary" = "ตรวจสอบแล้ว: iOS 17.0–17.7.x, iOS 18.0–18.7.1, iOS 26.0–26.6.2, iOS 27.0 Developer Beta 1–4 และ Public Beta 1–2, iOS 27.0.1 และ iOS 27.3.1";
 
 "kernel.section_title" = "Kernel Exploit";
 "kernel.run_exploit" = "รัน Kernel Exploit";

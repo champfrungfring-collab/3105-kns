@@ -279,6 +279,14 @@ struct OnboardingView: View {
                 .padding(14)
                 .obsidianCard(cornerRadius: 14, elevated: false)
 
+                versionRow(
+                    icon: "checkmark.circle.fill",
+                    title: "iOS 27",
+                    value: ExploitSupportPolicy.verifiedIOS27Range,
+                    color: AppTheme.okGreen
+                )
+
+                if !ExploitSupportPolicy.recognizedNewerReleases.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "info.circle.fill")
@@ -310,6 +318,7 @@ struct OnboardingView: View {
                 }
                 .padding(14)
                 .obsidianCard(cornerRadius: 14, elevated: false)
+                }
             }
 
             Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild))

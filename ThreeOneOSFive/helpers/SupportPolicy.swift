@@ -3,14 +3,16 @@ import Foundation
 enum ExploitSupportPolicy {
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1"
-    static let verifiedIOS26Range = "26.0–26.6.1"
+    static let verifiedIOS26Range = "26.0–26.6.2"
+    static let verifiedIOS27Range = "27.0.1, 27.3.1"
 
     // Releases recognized by the version detector, but not verified for exploit use.
     // Keep this list separate from supportsKernelExploit/isSupported.
-    static let recognizedNewerReleases: [(major: Int, minor: Int, patch: Int)] = [
-        (26, 6, 2),
-        (27, 0, 1),
-        (27, 3, 1)
+    static let recognizedNewerReleases: [(major: Int, minor: Int, patch: Int)] = []
+
+    private static let verifiedIOS27PointReleases: [(minor: Int, patch: Int)] = [
+        (0, 1),
+        (3, 1)
     ]
 
     static let verifiedIOS27Builds: [(beta: Int, publicBeta: Int?, build: String)] = [
@@ -59,10 +61,19 @@ enum ExploitSupportPolicy {
 
         if major == 26 {
             guard minor >= 0, patch >= 0 else { return false }
-            return minor < 6 || (minor == 6 && patch <= 1)
+            return minor < 6 || (minor == 6 && patch <= 2)
         }
 
-        guard major == 27, minor == 0, patch == 0 else { return false }
-        return iOS27BetaNumber(for: build) != nil
+        if major == 27 {
+            guard minor >= 0, patch >= 0 else { return false }
+            if minor == 0, patch == 0 {
+                return iOS27BetaNumber(for: build) != nil
+            }
+            return verifiedIOS27PointReleases.contains {
+                $0.minor == minor && $0.patch == patch
+            }
+        }
+
+        return false
     }
 }
