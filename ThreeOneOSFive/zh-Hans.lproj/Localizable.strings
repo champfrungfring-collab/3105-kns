@@ -35,7 +35,7 @@
 "onboarding.welcome_message" = "KOENIGSEGG-KNS";
 "onboarding.welcome_badge" = "官方 3105 标识";
 "onboarding.versions_title" = "支持的 iOS 版本";
-"onboarding.versions_subtitle" = "3105 已在下列范围内验证。不支持的版本会被阻止。";
+"onboarding.versions_subtitle" = "基于 3105 上游范围，扩展支持全部 iOS 17.x、18.x、26.x 和 27.x。";
 "onboarding.versions_footer" = "本设备：iOS %@（%@）";
 "onboarding.beta" = "Beta";
 "onboarding.developer_beta" = "开发者 Beta %@";
@@ -60,14 +60,14 @@
 "dashboard.device_name" = "设备名称";
 "dashboard.hardware_model" = "硬件型号";
 "dashboard.access_footer" = "只有成功以读写模式打开系统文件后，才会报告权限获取成功。";
-"dashboard.unsupported_footer" = "iOS %@（%@）不在支持范围内。支持：iOS 17.x、18.x、26.x 和 27.x（含所列 iOS 27.0 开发者 Beta 构建）。";
+"dashboard.unsupported_footer" = "iOS %@（%@）不在支持范围内。支持：iOS 17.x、18.x、26.x 和 27.x。";
 "dashboard.app_browser" = "应用数据浏览器";
 "dashboard.browser" = "文件浏览器";
 "dashboard.open_browser" = "打开文件浏览器";
 "dashboard.browser_footer" = "浏览并读取此设备上所有应用和系统容器中的数据。";
 "dashboard.device_actions_warning" = "重新启动设备前，请先保存尚未应用的更改。";
 "dashboard.unsupported_device" = "不支持的设备";
-"dashboard.unsupported_message" = "暂不支持 iOS %@。\n\n当前支持：\n• iOS 17.x\n• iOS 18.x\n• iOS 26.x\n• iOS 27.x（iOS 27.0 开发者 Beta 按构建）";
+"dashboard.unsupported_message" = "暂不支持 iOS %@。\n\n当前支持：\n• iOS 17.x\n• iOS 18.x\n• iOS 26.x\n• iOS 27.x";
 "dashboard.installation" = "应用安装";
 "dashboard.kernel_status" = "内核状态";
 "dashboard.kernel_running" = "正在激活…";
@@ -273,7 +273,7 @@
 "kernel.footer_warning" = "仅内存运行（重启后不保留）。失败时请重新打开应用后再试。";
 "kernel.auto_run" = "启动时自动运行";
 "kernel.failed_requires_relaunch" = "请重新打开应用后再试。";
-"settings.supported_versions_footer" = "仅启用上方列出的精确构建版本。其他 iOS 27 构建版本在验证前会标记为不支持。";
+"settings.supported_versions_footer" = "已启用全部 iOS 26.x 和 27.x。上方列出的 27.0 beta 为上游 3105 参考构建。";
 "settings.sandbox_token" = "沙盒令牌";
 "settings.generate_token" = "生成令牌";
 "settings.token_footer" = "成功获得漏洞利用权限后可用。";

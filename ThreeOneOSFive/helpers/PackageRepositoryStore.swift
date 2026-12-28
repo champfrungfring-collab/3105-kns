@@ -330,12 +330,7 @@ final class PackageRepositoryStore: ObservableObject {
         let source = RepositorySource(manifestURL: sourceURL)
         let ranges = [
             PackageOSRange(minimum: "17.0", maximum: "18.9.9", builds: nil),
-            PackageOSRange(minimum: "26.0", maximum: "27.9.9", builds: nil),
-            PackageOSRange(
-                minimum: "27.0",
-                maximum: "27.0",
-                builds: ["24A5355q", "24A5370h", "24A5380h", "24A5390f"]
-            )
+            PackageOSRange(minimum: "26.0", maximum: "27.9.9", builds: nil)
         ]
         let previewPackages = [
             RepositoryPackage(
@@ -413,12 +408,7 @@ final class PackageRepositoryStore: ObservableObject {
         let source = RepositorySource(manifestURL: sourceURL)
         let ranges = [
             PackageOSRange(minimum: "17.0", maximum: "18.9.9", builds: nil),
-            PackageOSRange(minimum: "26.0", maximum: "27.9.9", builds: nil),
-            PackageOSRange(
-                minimum: "27.0",
-                maximum: "27.0",
-                builds: ["24A5355q", "24A5370h", "24A5380h", "24A5390f"]
-            )
+            PackageOSRange(minimum: "26.0", maximum: "27.9.9", builds: nil)
         ]
         let package = RepositoryPackage(
             identifier: "kns-custom-wallpaper",

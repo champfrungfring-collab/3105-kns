@@ -163,7 +163,7 @@ struct SettingsView: View {
                         Text("iOS 26").foregroundStyle(AppTheme.textPrimary)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("iOS 27.0")
+                        Text("iOS 27.0 reference betas")
                             .font(.body.weight(.medium))
                             .foregroundStyle(AppTheme.textPrimary)
                         ForEach(ExploitSupportPolicy.verifiedIOS27Builds, id: \.build) { version in
@@ -180,36 +180,6 @@ struct SettingsView: View {
                             .foregroundStyle(AppTheme.textMuted)
                     } label: {
                         Text("iOS 27").foregroundStyle(AppTheme.textPrimary)
-                    }
-
-                    if !ExploitSupportPolicy.recognizedNewerReleases.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Detected releases")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Spacer()
-                            ObsidianBadge(
-                                text: "DETECTION ONLY",
-                                foreground: AppTheme.warnAmber,
-                                background: AppTheme.warnAmber.opacity(0.12)
-                            )
-                        }
-
-                        ForEach(ExploitSupportPolicy.recognizedNewerReleases.indices, id: \.self) { index in
-                            let release = ExploitSupportPolicy.recognizedNewerReleases[index]
-                            HStack {
-                                Text("iOS \(release.major).\(release.minor).\(release.patch)")
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(AppTheme.textPrimary)
-                                Spacer()
-                                Text("Not runtime verified")
-                                    .font(.caption2)
-                                    .foregroundStyle(AppTheme.warnAmber)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 6)
                     }
                 } header: {
                     Text(language.text("settings.verified_versions"))

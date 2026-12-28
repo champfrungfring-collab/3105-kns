@@ -367,11 +367,24 @@ func setupLogCapture() {
         guard !data.isEmpty else { return }
         if let text = String(data: data, encoding: .utf8) {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                AppLog.shared.append(trimmed)
-            }
+            guard !trimmed.isEmpty else { return }
+            if shouldSuppressExploitNoiseLogLine(trimmed) { return }
+            AppLog.shared.append(trimmed)
         }
     }
+}
+
+/// Exploit internals use `[-]` for retry/probe paths; hide those from the in-app log.
+private func shouldSuppressExploitNoiseLogLine(_ line: String) -> Bool {
+    guard line.hasPrefix("[-]") else { return false }
+    let noisySubstrings = [
+        "Found old PCB",
+        "Found freed PCB",
+        "Found last PCB",
+        "Found old/duplicate wired page",
+        "skipping",
+    ]
+    return noisySubstrings.contains { line.contains($0) }
 }
 
 // MARK: - App Info
