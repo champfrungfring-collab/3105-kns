@@ -110,8 +110,6 @@ struct SettingsView: View {
                 }
                 .listRowBackground(AppTheme.cardBackground)
                 .listRowSeparatorTint(AppTheme.cardBorder)
-                .onChange(of: peV1FastSearch) { _, _ in ExploitPreferences.syncToDefaults() }
-                .onChange(of: verboseExploitLog) { _, _ in ExploitPreferences.syncToDefaults() }
 
                 if WallpaperFeatureSupportPolicy.isSupported(
                     major: AppInfo.versionTuple.major
@@ -282,15 +280,18 @@ struct SettingsView: View {
             .tint(AppTheme.accent)
             .navigationTitle(language.text("settings.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(language.text("common.done")) { dismiss() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(AppTheme.accent)
-                }
-            }
+            .toolbar(content: settingsToolbar)
         }
         .preferredColorScheme(.dark)
+    }
+
+    @ToolbarContentBuilder
+    private var settingsToolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigationBarTrailing) {
+            Button(language.text("common.done")) { dismiss() }
+                .fontWeight(.semibold)
+                .foregroundStyle(AppTheme.accent)
+        }
     }
 
     private var appVersion: String {
