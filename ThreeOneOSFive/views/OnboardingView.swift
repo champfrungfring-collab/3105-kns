@@ -294,7 +294,7 @@ struct OnboardingView: View {
                         )
                     }
 
-                    ForEach(ExploitSupportPolicy.recognizedNewerReleases.indices, id: \\.self) { index in
+                    ForEach(ExploitSupportPolicy.recognizedNewerReleases.indices, id: \.self) { index in
                         let release = ExploitSupportPolicy.recognizedNewerReleases[index]
                         HStack(spacing: 8) {
                             Text("iOS \\(release.major).\\(release.minor).\\(release.patch)")
