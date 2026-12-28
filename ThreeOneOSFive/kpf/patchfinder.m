@@ -14,7 +14,7 @@
 #import "../kexploit/vnode.h"
 #import "../kexploit/kutils.h"
 #import "../kexploit/offsets.h"
-#import "../utils/hexdump.h"
+#import "../terminus_utils/hexdump.h"
 
 bool is_kernelcache_valid(NSString* kc) {
     NSFileHandle *handle = [NSFileHandle fileHandleForReadingAtPath:kc];
