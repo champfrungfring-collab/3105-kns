@@ -190,7 +190,7 @@ struct SettingsView: View {
                         ForEach(ExploitSupportPolicy.recognizedNewerReleases.indices, id: \.self) { index in
                             let release = ExploitSupportPolicy.recognizedNewerReleases[index]
                             HStack {
-                                Text("iOS \\(release.major).\\(release.minor).\\(release.patch)")
+                                Text("iOS \(release.major).\(release.minor).\(release.patch)")
                                     .font(.caption.monospaced())
                                     .foregroundStyle(AppTheme.textPrimary)
                                 Spacer()
