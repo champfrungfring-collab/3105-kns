@@ -1391,6 +1391,12 @@ struct PatchHackView: View {
         if !appState.isSupported {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
+        if appState.kernelExploitApplicable,
+           !appState.kernelExploitRunning,
+           !appState.exploitStatus.isSuccess,
+           !appState.exploitStatus.isFailed {
+            appState.runKernelExploitIfNeeded()
+        }
         if appState.kernelExploitRunning {
             let major = AppInfo.versionTuple.major
             let waitHint = major >= 27

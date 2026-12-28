@@ -50,7 +50,9 @@ struct ThreeOneOSFiveApp: App {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
                                 showOnboarding = false
                             }
-                            appState.detectSupport()
+                            DispatchQueue.main.async {
+                                appState.detectSupport()
+                            }
                         }
                         .environment(\.appLanguage, language)
                         .environment(\.locale, language.locale)
@@ -166,6 +168,12 @@ class AppState: ObservableObject {
     }
 
     private func maybeAutoRunKernelExploit() {
+        // iOS 17–25: defer native kexploit until user taps patch/files.
+        // Auto-start right after onboarding “เสร็จสิ้น” can crash on some devices (e.g. iPad 18.1.1).
+        guard KernelExploit.requiresSandboxEscape else {
+            log("app: kernel exploit deferred until patch (iOS < 26)")
+            return
+        }
         guard !kernelExploitRunning,
               !exploitStatus.isSuccess,
               !exploitStatus.isFailed,
