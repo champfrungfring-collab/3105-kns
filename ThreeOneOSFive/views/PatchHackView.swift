@@ -131,6 +131,8 @@ struct PatchHackView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .refreshable {
+                    await waitForExploitThenInspectIfNeeded()
+                    guard containerInspectionAllowed else { return }
                     await refreshInspectionAsync()
                     if onlineUpdateEnabled {
                         await checkOnlineUpdate(force: true, silent: true)
@@ -152,7 +154,7 @@ struct PatchHackView: View {
         .preferredColorScheme(.dark)
         .tint(PatchHackPalette.neon)
         .onAppear {
-            refreshInspection()
+            scheduleInspectionIfReady()
             onlineStatus = AOVPatchService.currentPayloadStatus()
             if onlineUpdateEnabled && !didInitialOnlineCheck {
                 didInitialOnlineCheck = true
@@ -284,7 +286,7 @@ struct PatchHackView: View {
         HStack {
             Menu {
                 Button {
-                    refreshInspection()
+                    scheduleInspectionIfReady()
                 } label: {
                     Label(language.text("patch_hack.rescan"), systemImage: "arrow.clockwise")
                 }
@@ -834,7 +836,44 @@ struct PatchHackView: View {
         }
     }
 
+    /// iOS 26+ needs live sandbox escape before MCM/metadata scans make sense.
+    private var containerInspectionAllowed: Bool {
+        if !appState.isSupported { return true }
+        if !appState.kernelExploitApplicable { return true }
+        if appState.kernelExploitRunning { return false }
+        if KernelExploit.requiresSandboxEscape, !appState.exploitStatus.isSuccess {
+            return false
+        }
+        return true
+    }
+
+    private func scheduleInspectionIfReady() {
+        if containerInspectionAllowed {
+            refreshInspection()
+            return
+        }
+        Task { await waitForExploitThenInspectIfNeeded() }
+    }
+
+    @MainActor
+    private func waitForExploitThenInspectIfNeeded() async {
+        guard !containerInspectionAllowed else {
+            refreshInspection()
+            return
+        }
+        let major = AppInfo.versionTuple.major
+        let maxTicks = major >= 26 ? 1200 : 180
+        var ticks = 0
+        while !containerInspectionAllowed, ticks < maxTicks {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            ticks += 1
+        }
+        guard containerInspectionAllowed else { return }
+        refreshInspection()
+    }
+
     private func refreshInspection() {
+        guard containerInspectionAllowed else { return }
         guard !isScanning else { return }
         isScanning = true
         DispatchQueue.global(qos: .userInitiated).async {
