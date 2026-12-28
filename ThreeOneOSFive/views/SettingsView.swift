@@ -171,6 +171,18 @@ struct SettingsView: View {
                                 .font(.caption.monospaced())
                                 .foregroundStyle(AppTheme.textMuted)
                         }
+                        Text("iOS \(ExploitSupportPolicy.verifiedIOS27PointReleases)")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .padding(.top, 4)
+                        ForEach(ExploitSupportPolicy.verifiedIOS27ReleaseBuilds, id: \.build) { entry in
+                            Text("\(entry.semver) · \(entry.build)")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(AppTheme.textMuted)
+                        }
+                        Text("iOS 27.0.1")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
                     }
                     .padding(.vertical, 2)
                 } header: {

@@ -278,6 +278,13 @@ struct OnboardingView: View {
                 }
                 .padding(14)
                 .obsidianCard(cornerRadius: 14, elevated: false)
+
+                versionRow(
+                    icon: "checkmark.circle.fill",
+                    title: "iOS 27",
+                    value: ExploitSupportPolicy.verifiedIOS27PointReleases,
+                    color: AppTheme.okGreen
+                )
             }
 
             Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild))
