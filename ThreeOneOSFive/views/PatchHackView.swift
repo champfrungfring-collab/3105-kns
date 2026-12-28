@@ -870,6 +870,8 @@ struct PatchHackView: View {
            !appState.kernelExploitRunning,
            !appState.exploitStatus.isSuccess,
            !appState.exploitStatus.isFailed {
+            await Task.yield()
+            try? await Task.sleep(nanoseconds: 400_000_000)
             appState.runKernelExploitIfNeeded()
         }
         let major = AppInfo.versionTuple.major
@@ -1399,18 +1401,26 @@ struct PatchHackView: View {
         if !appState.isSupported {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
-        if appState.kernelExploitApplicable,
-           !appState.kernelExploitRunning,
-           !appState.exploitStatus.isSuccess,
-           !appState.exploitStatus.isFailed {
+        if appState.exploitStatus.isSuccess || !appState.kernelExploitApplicable {
+            return nil
+        }
+        if appState.exploitStatus.isFailed {
+            return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
+        }
+
+        let major = AppInfo.versionTuple.major
+        let waitHint = major >= 27
+            ? "กำลังเปิดสิทธิ์ (Terminus)…\nรีบูตแล้วรอ ~2 นาทีหลังปลดล็อก\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
+            : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
+        overlay = .loading(waitHint)
+        await Task.yield()
+        try? await Task.sleep(nanoseconds: 500_000_000)
+
+        if !appState.kernelExploitRunning {
             appState.runKernelExploitIfNeeded()
         }
+
         if appState.kernelExploitRunning {
-            let major = AppInfo.versionTuple.major
-            let waitHint = major >= 27
-                ? "กำลังเปิดสิทธิ์ (Terminus)…\nรีบูตแล้วรอ ~2 นาทีหลังปลดล็อก\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
-                : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
-            overlay = .loading(waitHint)
             let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
@@ -1433,12 +1443,50 @@ struct PatchHackView: View {
         return nil
     }
 
+    private func syncOnlinePayloadIfNeeded(_ useOnline: Bool) async {
+        guard useOnline else { return }
+        let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
+        await MainActor.run {
+            switch syncResult {
+            case .updated(let status):
+                onlineStatus = status
+                onlineNote = language.text("patch_hack.online_updated_msg", status.versionLabel)
+            case .upToDate(let status), .disabled(let status):
+                onlineStatus = status
+            case .failed(_, let fallback):
+                onlineStatus = fallback
+            }
+        }
+    }
+
     private func applySelectedPatch() {
         guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
         isWorking = true
         let useOnline = onlineUpdateEnabled
         overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
         Task {
+            await syncOnlinePayloadIfNeeded(useOnline)
+
+            if !appState.exploitStatus.isSuccess {
+                let quickOutcome = await Task.detached(priority: .userInitiated) {
+                    Result { try AOVPatchService.apply() }
+                }.value
+                if case .success(let patchOutcome) = quickOutcome {
+                    let refreshedStatus = AOVPatchService.currentPayloadStatus()
+                    await MainActor.run {
+                        isWorking = false
+                        onlineStatus = refreshedStatus
+                        inspection = AOVTargetInspection(
+                            isInstalled: true,
+                            isApplied: true,
+                            matchedPaths: patchOutcome.patchedPaths
+                        )
+                        overlay = .patchSuccess
+                    }
+                    return
+                }
+            }
+
             if let blockerMessage = await waitForSystemReadyIfNeeded() {
                 await MainActor.run {
                     isWorking = false
@@ -1454,20 +1502,6 @@ struct PatchHackView: View {
                 overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
             }
 
-            if useOnline {
-                let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
-                await MainActor.run {
-                    switch syncResult {
-                    case .updated(let status):
-                        onlineStatus = status
-                        onlineNote = language.text("patch_hack.online_updated_msg", status.versionLabel)
-                    case .upToDate(let status), .disabled(let status):
-                        onlineStatus = status
-                    case .failed(_, let fallback):
-                        onlineStatus = fallback
-                    }
-                }
-            }
             let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
                 let applyResult: Result<AOVPatchOutcome, Error> = Result {
                     try AOVPatchService.apply()
@@ -1506,6 +1540,21 @@ struct PatchHackView: View {
         isWorking = true
         overlay = .loading(language.text("patch_hack.loading_restore"))
         Task {
+            if !appState.exploitStatus.isSuccess {
+                let quickRestore = await Task.detached(priority: .userInitiated) {
+                    Result { try AOVPatchService.restore() }
+                }.value
+                if case .success = quickRestore {
+                    let inspected = AOVPatchService.inspect()
+                    await MainActor.run {
+                        isWorking = false
+                        inspection = inspected
+                        overlay = .restoreSuccess
+                    }
+                    return
+                }
+            }
+
             if let blockerMessage = await waitForSystemReadyIfNeeded() {
                 await MainActor.run {
                     isWorking = false
