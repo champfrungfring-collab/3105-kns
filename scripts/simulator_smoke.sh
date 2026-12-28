@@ -7,6 +7,9 @@ cd "$ROOT"
 echo "==> Support policy unit checks (Swift)"
 swift scripts/verify_support_policy.swift
 
+echo "==> Terminus vendored source check"
+python3 scripts/verify_terminus_sources.py
+
 echo "==> OS version matrix (26.6.2, 27.0.1, 27.3.1 — iPhone14,5 models)"
 python3 scripts/pc_device_session_sim.py --matrix --quiet
 

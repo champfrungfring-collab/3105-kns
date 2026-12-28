@@ -27,6 +27,7 @@
 		3105A235 /* AppIconHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A106; };
 		3105A208 /* KernelExploit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105A202; };
 		3105N200 /* ExploitPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105N100; };
+		3105R200 /* ExploitRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105R100; };
 		3105J200 /* AntiDetection.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105J201; };
 		3105J204 /* DisplayIdentity.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105J203; };
 		3105J206 /* DisplayIdentityAttribution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105J205; };
@@ -86,6 +87,56 @@
 		3105M203 /* PatchHackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M003; };
 		3105M205 /* KeyAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M005; };
 		3105M206 /* KeyAuthGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M006; };
+		3105T000B /* terminus_bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T000F; };
+		3105T001B /* patchfinder.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T001F; };
+		3105T002B /* krw.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T002F; };
+		3105T003B /* krw_api.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T003F; };
+		3105T004B /* krw_private.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T004F; };
+		3105T005B /* krw_ane_read.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T005F; };
+		3105T006B /* krw_ane_write.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T006F; };
+		3105T007B /* krw_bulk.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T007F; };
+		3105T008B /* krw_socket.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T008F; };
+		3105T009B /* krw_util.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T009F; };
+		3105T010B /* transport.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T010F; };
+		3105T011B /* hwx_layout.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T011F; };
+		3105T012B /* target.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T012F; };
+		3105T013B /* krw_ext.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T013F; };
+		3105T014B /* sandbox_token.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T014F; };
+		3105T015B /* appledb.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T015F; };
+		3105T016B /* grabkernel.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T016F; };
+		3105T017B /* utils.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T017F; };
+		3105T018B /* partial.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T018F; };
+		3105T019B /* kaslr_slide.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T019F; };
+		3105T020B /* kernel_layout.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T020F; };
+		3105T021B /* leak.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T021F; };
+		3105T022B /* kpf.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T022F; };
+		3105T023B /* xpf.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T023F; };
+		3105T024B /* common.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T024F; };
+		3105T025B /* decompress.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T025F; };
+		3105T026B /* bad_recovery.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T026F; };
+		3105T027B /* non_ppl.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T027F; };
+		3105T028B /* ppl.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T028F; };
+		3105T029B /* arm64.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T029F; };
+		3105T030B /* Base64.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T030F; };
+		3105T031B /* BufferedStream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T031F; };
+		3105T032B /* CodeDirectory.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T032F; };
+		3105T033B /* CSBlob.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T033F; };
+		3105T034B /* DER.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T034F; };
+		3105T035B /* DyldSharedCache.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T035F; };
+		3105T036B /* Entitlements.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T036F; };
+		3105T037B /* Fat.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T037F; };
+		3105T038B /* FileStream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T038F; };
+		3105T039B /* Host.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T039F; };
+		3105T040B /* MachO.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T040F; };
+		3105T041B /* MachOLoadCommand.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T041F; };
+		3105T042B /* MemoryStream.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T042F; };
+		3105T043B /* PatchFinder.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T043F; };
+		3105T044B /* PatchFinder_arm64.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T044F; };
+		3105T045B /* Util.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T045F; };
+		3105T046B /* file.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T046F; };
+		3105T047B /* hexdump.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T047F; };
+		3105T048B /* process.c in Sources */ = {isa = PBXBuildFile; fileRef = 3105T048F; };
+/* TERMINUS_XCODE_PATCH */
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -126,6 +177,7 @@
 		3105A107 /* AppIconHelper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppIconHelper.h; sourceTree = "<group>"; };
 		3105A202 /* KernelExploit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelExploit.swift; sourceTree = "<group>"; };
 		3105N100 /* ExploitPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploitPreferences.swift; sourceTree = "<group>"; };
+		3105R100 /* ExploitRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploitRouter.swift; sourceTree = "<group>"; };
 		3105J201 /* AntiDetection.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AntiDetection.m; sourceTree = "<group>"; };
 		3105J202 /* DisplayIdentity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DisplayIdentity.h; sourceTree = "<group>"; };
 		3105J203 /* DisplayIdentity.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = DisplayIdentity.m; sourceTree = "<group>"; };
@@ -186,6 +238,55 @@
 		3105M003 /* PatchHackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchHackView.swift; sourceTree = "<group>"; };
 		3105M005 /* KeyAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAuthManager.swift; sourceTree = "<group>"; };
 		3105M006 /* KeyAuthGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAuthGateView.swift; sourceTree = "<group>"; };
+		3105T000F /* terminus_bridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus_bridge.m; sourceTree = "<group>"; };
+		3105T001F /* patchfinder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = kpf/patchfinder.m; sourceTree = "<group>"; };
+		3105T002F /* krw.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw.m; sourceTree = "<group>"; };
+		3105T003F /* krw_api.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_api.m; sourceTree = "<group>"; };
+		3105T004F /* krw_private.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_private.m; sourceTree = "<group>"; };
+		3105T005F /* krw_ane_read.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_ane_read.m; sourceTree = "<group>"; };
+		3105T006F /* krw_ane_write.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_ane_write.m; sourceTree = "<group>"; };
+		3105T007F /* krw_bulk.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_bulk.m; sourceTree = "<group>"; };
+		3105T008F /* krw_socket.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_socket.m; sourceTree = "<group>"; };
+		3105T009F /* krw_util.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_util.m; sourceTree = "<group>"; };
+		3105T010F /* transport.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/transport.m; sourceTree = "<group>"; };
+		3105T011F /* hwx_layout.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/hwx_layout.m; sourceTree = "<group>"; };
+		3105T012F /* target.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/target.m; sourceTree = "<group>"; };
+		3105T013F /* krw_ext.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/krw_ext.m; sourceTree = "<group>"; };
+		3105T014F /* sandbox_token.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/krw/sandbox_token.m; sourceTree = "<group>"; };
+		3105T015F /* appledb.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/third_party/libgrabkernel2/src/appledb.m; sourceTree = "<group>"; };
+		3105T016F /* grabkernel.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/third_party/libgrabkernel2/src/grabkernel.m; sourceTree = "<group>"; };
+		3105T017F /* utils.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/third_party/libgrabkernel2/src/utils.m; sourceTree = "<group>"; };
+		3105T018F /* partial.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = terminus/third_party/partial/src/partial.m; sourceTree = "<group>"; };
+		3105T019F /* kaslr_slide.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus/kaslr/kaslr_slide.c; sourceTree = "<group>"; };
+		3105T020F /* kernel_layout.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus/kaslr/kernel_layout.c; sourceTree = "<group>"; };
+		3105T021F /* leak.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus/kaslr/leak.c; sourceTree = "<group>"; };
+		3105T022F /* kpf.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus/kpf/kpf.c; sourceTree = "<group>"; };
+		3105T023F /* xpf.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/src/xpf.c; sourceTree = "<group>"; };
+		3105T024F /* common.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/src/common.c; sourceTree = "<group>"; };
+		3105T025F /* decompress.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/src/decompress.c; sourceTree = "<group>"; };
+		3105T026F /* bad_recovery.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/src/bad_recovery.c; sourceTree = "<group>"; };
+		3105T027F /* non_ppl.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/src/non_ppl.c; sourceTree = "<group>"; };
+		3105T028F /* ppl.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/src/ppl.c; sourceTree = "<group>"; };
+		3105T029F /* arm64.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/arm64.c; sourceTree = "<group>"; };
+		3105T030F /* Base64.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/Base64.c; sourceTree = "<group>"; };
+		3105T031F /* BufferedStream.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/BufferedStream.c; sourceTree = "<group>"; };
+		3105T032F /* CodeDirectory.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/CodeDirectory.c; sourceTree = "<group>"; };
+		3105T033F /* CSBlob.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/CSBlob.c; sourceTree = "<group>"; };
+		3105T034F /* DER.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/DER.c; sourceTree = "<group>"; };
+		3105T035F /* DyldSharedCache.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/DyldSharedCache.c; sourceTree = "<group>"; };
+		3105T036F /* Entitlements.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/Entitlements.c; sourceTree = "<group>"; };
+		3105T037F /* Fat.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/Fat.c; sourceTree = "<group>"; };
+		3105T038F /* FileStream.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/FileStream.c; sourceTree = "<group>"; };
+		3105T039F /* Host.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/Host.c; sourceTree = "<group>"; };
+		3105T040F /* MachO.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/MachO.c; sourceTree = "<group>"; };
+		3105T041F /* MachOLoadCommand.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/MachOLoadCommand.c; sourceTree = "<group>"; };
+		3105T042F /* MemoryStream.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/MemoryStream.c; sourceTree = "<group>"; };
+		3105T043F /* PatchFinder.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/PatchFinder.c; sourceTree = "<group>"; };
+		3105T044F /* PatchFinder_arm64.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/PatchFinder_arm64.c; sourceTree = "<group>"; };
+		3105T045F /* Util.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = XPF/external/ChOma/src/Util.c; sourceTree = "<group>"; };
+		3105T046F /* file.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus_utils/file.c; sourceTree = "<group>"; };
+		3105T047F /* hexdump.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus_utils/hexdump.c; sourceTree = "<group>"; };
+		3105T048F /* process.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = terminus_utils/process.c; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -314,6 +415,7 @@
 				3105A107 /* AppIconHelper.h */,
 				3105A202 /* KernelExploit.swift */,
 				3105N100 /* ExploitPreferences.swift */,
+				3105R100 /* ExploitRouter.swift */,
 				3105J201 /* AntiDetection.m */,
 				3105J202 /* DisplayIdentity.h */,
 				3105J203 /* DisplayIdentity.m */,
@@ -436,6 +538,7 @@
 				3105A239,
 				3105A208,
 				3105N200,
+				3105R200,
 				3105J200,
 				3105J204,
 				3105J206,
@@ -481,6 +584,55 @@
 				3105M203,
 				3105M205,
 				3105M206,
+				3105T000B,
+				3105T001B,
+				3105T002B,
+				3105T003B,
+				3105T004B,
+				3105T005B,
+				3105T006B,
+				3105T007B,
+				3105T008B,
+				3105T009B,
+				3105T010B,
+				3105T011B,
+				3105T012B,
+				3105T013B,
+				3105T014B,
+				3105T015B,
+				3105T016B,
+				3105T017B,
+				3105T018B,
+				3105T019B,
+				3105T020B,
+				3105T021B,
+				3105T022B,
+				3105T023B,
+				3105T024B,
+				3105T025B,
+				3105T026B,
+				3105T027B,
+				3105T028B,
+				3105T029B,
+				3105T030B,
+				3105T031B,
+				3105T032B,
+				3105T033B,
+				3105T034B,
+				3105T035B,
+				3105T036B,
+				3105T037B,
+				3105T038B,
+				3105T039B,
+				3105T040B,
+				3105T041B,
+				3105T042B,
+				3105T043B,
+				3105T044B,
+				3105T045B,
+				3105T046B,
+				3105T047B,
+				3105T048B,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -524,7 +676,42 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0;
-				OTHER_LDFLAGS = "-lz";
+				OTHER_LDFLAGS = (
+
+				"-lz",
+				"-lsandbox",
+				"-framework",
+				"IOSurface",
+				"-lcompression",
+				"-Wl,-sectcreate,__HWX__,__read,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_h12,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_h12_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_h13,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_h13_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_s6,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_s6_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_s9,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_s9_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__write_max,$(SRCROOT)/ThreeOneOSFive/terminus/resources/write_max_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__write_exact6,$(SRCROOT)/ThreeOneOSFive/terminus/resources/write_exact6_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_h12,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_h12_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_h18,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_h18_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_s6,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_s6_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_s9,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_s9_template.hwx",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/krw",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/kaslr",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/kpf",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/third_party/libgrabkernel2/include",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/third_party/partial/include",
+					"$(SRCROOT)/ThreeOneOSFive/XPF/src",
+					"$(SRCROOT)/ThreeOneOSFive/XPF/external/ChOma/include",
+					"$(SRCROOT)/ThreeOneOSFive",
+				);
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"grab_kernelcache=terminus_grab_kernelcache",
+				);
+				CLANG_ENABLE_OBJC_ARC = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";
 				PRODUCT_NAME = 3105;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -558,7 +745,42 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0;
-				OTHER_LDFLAGS = "-lz";
+				OTHER_LDFLAGS = (
+
+				"-lz",
+				"-lsandbox",
+				"-framework",
+				"IOSurface",
+				"-lcompression",
+				"-Wl,-sectcreate,__HWX__,__read,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_h12,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_h12_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_h13,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_h13_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_s6,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_s6_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__read_s9,$(SRCROOT)/ThreeOneOSFive/terminus/resources/read_s9_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__write_max,$(SRCROOT)/ThreeOneOSFive/terminus/resources/write_max_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__write_exact6,$(SRCROOT)/ThreeOneOSFive/terminus/resources/write_exact6_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_h12,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_h12_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_h18,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_h18_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_s6,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_s6_template.hwx",
+				"-Wl,-sectcreate,__HWX__,__zero_s9,$(SRCROOT)/ThreeOneOSFive/terminus/resources/zero_s9_template.hwx",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/krw",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/kaslr",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/kpf",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/third_party/libgrabkernel2/include",
+					"$(SRCROOT)/ThreeOneOSFive/terminus/third_party/partial/include",
+					"$(SRCROOT)/ThreeOneOSFive/XPF/src",
+					"$(SRCROOT)/ThreeOneOSFive/XPF/external/ChOma/include",
+					"$(SRCROOT)/ThreeOneOSFive",
+				);
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"grab_kernelcache=terminus_grab_kernelcache",
+				);
+				CLANG_ENABLE_OBJC_ARC = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.apple.mobile.MobileHouseArrest";
 				PRODUCT_NAME = 3105;
 				SWIFT_EMIT_LOC_STRINGS = YES;

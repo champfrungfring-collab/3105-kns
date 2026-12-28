@@ -115,9 +115,11 @@ class DeviceProfile:
     def is_a18_above(self) -> bool:
         return self.machine in A18_MACHINES
 
-    def exploit_path(self) -> ExploitPath:
+    def exploit_path(self) -> ExploitPath | Literal["terminus"]:
         major, _, _ = self.version_tuple
-        if self.is_a18_above or major >= 27:
+        if major >= 27:
+            return "terminus"
+        if self.is_a18_above:
             return "pe_v2"
         return "pe_v1"
 
@@ -155,9 +157,9 @@ PROFILES: dict[str, DeviceProfile] = {
         ios="27.0.1",
         build="24B123",
         oob_wins_per_1200_prime=0,
-        expected_kexploit_ret=-43,
+        expected_kexploit_ret=0,
         outcome_band="needs_device",
-        outcome_note="pe_v2 + same OOB primitive as 27.3 — pessimistic until device log",
+        outcome_note="Terminus (24B) — confirm on hardware; DarkSword not used on iOS 27+",
     ),
     "release_27_3_1": DeviceProfile(
         name="iOS 27.3.1 build 24C101 (user device)",
@@ -165,9 +167,9 @@ PROFILES: dict[str, DeviceProfile] = {
         ios="27.3.1",
         build="24C101",
         oob_wins_per_1200_prime=0,
-        expected_kexploit_ret=-43,
-        outcome_band="verified_fail",
-        outcome_note="Client log: successReads=0 through 11+ pe_v2 rounds",
+        expected_kexploit_ret=0,
+        outcome_band="needs_device",
+        outcome_note="Terminus experimental 24C — retest after IPA; old log was DarkSword-only",
     ),
     "iphone14_5_27_3_1": DeviceProfile(
         name="Alias → release_27_3_1",
@@ -175,8 +177,8 @@ PROFILES: dict[str, DeviceProfile] = {
         ios="27.3.1",
         build="24C101",
         oob_wins_per_1200_prime=0,
-        expected_kexploit_ret=-43,
-        outcome_band="verified_fail",
+        expected_kexploit_ret=0,
+        outcome_band="needs_device",
         outcome_note="same as release_27_3_1",
     ),
 }
@@ -256,7 +258,28 @@ def simulate_session(p: DeviceProfile, *, fast_abort: bool) -> tuple[int, list[s
     path = p.exploit_path()
     if path == "pe_v1":
         return _simulate_pe_v1(p)
+    if path == "terminus":
+        return _simulate_terminus(p)
     return _simulate_pe_v2(p, fast_abort=fast_abort)
+
+
+def _simulate_terminus(p: DeviceProfile) -> tuple[int, list[str]]:
+    log = SessionLog()
+    tier = (
+        "experimental 27.3+ (24C)"
+        if p.build.startswith("24C")
+        else ("verified 27.0.x (24B)" if p.build.startswith("24B") else "27.x")
+    )
+    log.add(f"app: 3105 launching — iOS {p.ios} ({p.build}) {p.machine}", 0)
+    log.add("kexploit: ===== Terminus (ANE kernel r/w + sandbox tokens) =====", 5)
+    log.add(f"exploit: terminus ({tier}), build={p.build}", 0)
+    log.add("kexploit: starting… (can take 1–5 min; keep app open)", 0)
+    log.add("[terminus] KPF: resolving process layout (simulated)", 15)
+    log.add("[terminus] ANE carrier online (simulated)", 30)
+    log.add("[terminus] OK: sandbox tokens issued (simulated)", 45)
+    log.add("kexploit: OK — Terminus sandbox escape verified", 2)
+    log.add("kexploit: ===== COMPLETE — sandbox access active =====", 0)
+    return 0, log.lines
 
 
 def _simulate_pe_v1(p: DeviceProfile) -> tuple[int, list[str]]:
