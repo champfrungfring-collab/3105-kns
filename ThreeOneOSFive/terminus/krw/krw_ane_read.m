@@ -6,10 +6,12 @@
 
 static const NSUInteger kHostVMInfo64PrimeCalls = 16;
 
+#if !TARGET_OS_SIMULATOR
 _Static_assert(sizeof(vm_statistics64_data_t) == 0x1a0,
                "24B156 HOST_VM_INFO64 layout changed");
 _Static_assert(HOST_VM_INFO64_COUNT == 0x68,
                "24B156 HOST_VM_INFO64 count changed");
+#endif
 
 static BOOL UsesComposedExactWrite(const KRWTarget *target) {
     return target && target->transientZeroWrite;

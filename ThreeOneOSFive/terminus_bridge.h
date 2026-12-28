@@ -1,6 +1,14 @@
 #ifndef terminus_bridge_h
 #define terminus_bridge_h
 
+#include <TargetConditionals.h>
+#if TARGET_OS_SIMULATOR
+static inline bool terminus_os_supported(void) { return false; }
+static inline bool terminus_consume_cached_tokens(void) { return false; }
+static inline int terminus_sandbox_escape(void) { return -1; }
+static inline const char *terminus_last_status(void) { return "Terminus unavailable on Simulator"; }
+#else
+
 #include <stdbool.h>
 
 // iOS 27.0 - 27.2.1 path: Terminus (ANE kernel read/write, kernel
@@ -62,4 +70,6 @@ const char *terminus_ownership_error(void);
 // The engine's most recent log line ("" before the first one).
 const char *terminus_last_log_line(void);
 
-#endif
+#endif /* !TARGET_OS_SIMULATOR */
+
+#endif /* terminus_bridge_h */
