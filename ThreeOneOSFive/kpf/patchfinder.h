@@ -10,7 +10,7 @@
 
 #include <stdio.h>
 
-int grab_kernelcache(void);
+int patchfinder_prepare_kernelcache(void);
 int init_xpf(void);
 
 #endif /* patchfinder_h */
