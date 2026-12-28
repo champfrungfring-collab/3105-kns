@@ -667,6 +667,10 @@
 "repository.source_empty" = "This source has no available packages. Enable or refresh it and try again.";
 "settings.developer_mode" = "Developer Mode";
 "settings.developer_mode_footer" = "Developer Mode adds Files to the main navigation. Files can browse and modify application containers.";
+"settings.exploit_section" = "Kernel exploit";
+"settings.exploit_fast_search" = "Fast pe_v1 search (64 MiB)";
+"settings.exploit_verbose_log" = "Verbose exploit log";
+"settings.exploit_section_footer" = "Full search matches upstream (slower, no round cap). Keep verbose log on to see [diag] lines showing where exploit stalls (OOB race, PCB rejects, kernel base scan, sandbox probe).";
 "wallpaper.package_details" = "Package Details";
 "wallpaper.package_files" = "%lld files";
 

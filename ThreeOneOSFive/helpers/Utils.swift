@@ -132,6 +132,7 @@ enum ClientLogSender {
         lines.append("app: \(AppUpdateChecker.currentVersion)")
         lines.append("ios: \(AppInfo.osVersion) (\(AppInfo.osBuild))")
         lines.append("device: \(AppInfo.machineName)")
+        lines.append(ExploitPreferences.clientLogSummary)
         let udid = KeyAuthManager.boundUDID()
         lines.append("udid: \(udid.isEmpty ? "-" : udid)")
         lines.append("")
@@ -381,6 +382,8 @@ func setupLogCapture() {
 
 /// Exploit internals use `[-]` for retry/probe paths; hide those from the in-app log.
 private func shouldSuppressExploitNoiseLogLine(_ line: String) -> Bool {
+    if line.contains("[diag]") { return false }
+    if ExploitPreferences.verboseExploitLog { return false }
     guard line.hasPrefix("[-]") else { return false }
     let noisySubstrings = [
         "Found old PCB",

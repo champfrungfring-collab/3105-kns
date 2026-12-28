@@ -8,6 +8,8 @@ struct SettingsView: View {
     @AppStorage(FeatureVisibility.cleanerStorageKey) private var cleanerEnabled = true
     @AppStorage(FeatureVisibility.developerModeStorageKey)
     private var developerModeEnabled = false
+    @AppStorage(ExploitPreferences.peV1FastSearchKey) private var peV1FastSearch = false
+    @AppStorage(ExploitPreferences.verboseExploitLogKey) private var verboseExploitLog = true
     @State private var sendingLog = false
     @State private var logSendStatus = ""
 
@@ -79,6 +81,37 @@ struct SettingsView: View {
                 }
                 .listRowBackground(AppTheme.cardBackground)
                 .listRowSeparatorTint(AppTheme.cardBorder)
+
+                Section {
+                    Toggle(isOn: $peV1FastSearch) {
+                        Label {
+                            Text(language.text("settings.exploit_fast_search"))
+                                .foregroundStyle(AppTheme.textPrimary)
+                        } icon: {
+                            Image(systemName: "hare.fill")
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                    }
+                    Toggle(isOn: $verboseExploitLog) {
+                        Label {
+                            Text(language.text("settings.exploit_verbose_log"))
+                                .foregroundStyle(AppTheme.textPrimary)
+                        } icon: {
+                            Image(systemName: "text.alignleft")
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                    }
+                } header: {
+                    Text(language.text("settings.exploit_section"))
+                        .foregroundStyle(AppTheme.textMuted)
+                } footer: {
+                    Text(language.text("settings.exploit_section_footer"))
+                        .foregroundStyle(AppTheme.textMuted)
+                }
+                .listRowBackground(AppTheme.cardBackground)
+                .listRowSeparatorTint(AppTheme.cardBorder)
+                .onChange(of: peV1FastSearch) { _, _ in ExploitPreferences.syncToDefaults() }
+                .onChange(of: verboseExploitLog) { _, _ in ExploitPreferences.syncToDefaults() }
 
                 if WallpaperFeatureSupportPolicy.isSupported(
                     major: AppInfo.versionTuple.major
