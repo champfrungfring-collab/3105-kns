@@ -218,6 +218,11 @@ enum ClientLogSender {
     private static func gameNotes() -> [String] {
         var lines = ["===== game ====="]
         let bundleID = AOVPatchTarget.aovVN.bundleID
+        if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess() {
+            lines.append("game container: pending (waiting for sandbox escape)")
+            lines.append(contentsOf: crashFiles(in: crashReportRoots()))
+            return lines
+        }
         guard let container = ContainerStore.resolveAppContainerPath(bundleID: bundleID) else {
             lines.append("game container: unavailable")
             lines.append(contentsOf: crashFiles(in: crashReportRoots()))

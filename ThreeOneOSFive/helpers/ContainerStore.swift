@@ -90,10 +90,21 @@ enum ContainerStore {
         "com.apple.compass", "com.apple.Magnifier", "com.apple.DocumentsApp"
     ]
 
+    /// iOS 26+ container discovery needs an active sandbox escape; until then
+    /// MCM/metadata probes only spam logs and waste time during kernel exploit.
+    private static func sandboxContainerAccessReady() -> Bool {
+        if !KernelExploit.requiresSandboxEscape { return true }
+        return KernelExploit.hasSandboxAccess()
+    }
+
     static func resolveAppContainerPath(bundleID: String) -> String? {
         guard (try? PatchPathValidator.canonicalBundleIdentifier(bundleID)) == bundleID else {
             return nil
         }
+        guard sandboxContainerAccessReady() else {
+            return nil
+        }
+
         var lookupError: NSString?
         if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError),
            isApplicationContainerPath(path) {
@@ -115,9 +126,7 @@ enum ContainerStore {
     }
 
     static func resolveAppContainerPathByMetadataScan(bundleID: String) -> String? {
-        // iOS < 26: kernel R/W is enough, no need to require full sandbox escape
-        if KernelExploit.requiresSandboxEscape, !KernelExploit.hasSandboxAccess() {
-            log("patch: metadata scan skipped — sandbox access not active")
+        if !sandboxContainerAccessReady() {
             return nil
         }
         let dirs = enumerateDirectories(path: appDataRoot)
