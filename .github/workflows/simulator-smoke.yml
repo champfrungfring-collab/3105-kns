@@ -1,0 +1,18 @@
+name: Simulator smoke
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  simulator-smoke:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Simulator build + policy checks + launch
+        run: bash scripts/simulator_smoke.sh

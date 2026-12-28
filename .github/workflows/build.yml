@@ -10,7 +10,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  simulator-smoke:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulator smoke (build + support policy + sim launch)
+        run: bash scripts/simulator_smoke.sh
+
   build:
+    needs: simulator-smoke
     runs-on: macos-15
 
     steps:

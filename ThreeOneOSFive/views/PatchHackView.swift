@@ -1391,7 +1391,7 @@ struct PatchHackView: View {
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
             let major = AppInfo.versionTuple.major
-            let maxTicks = major >= 27 ? 2400 : (major >= 26 ? 1200 : 180)
+            let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
