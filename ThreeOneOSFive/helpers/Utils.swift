@@ -388,15 +388,32 @@ enum AppInfo {
         let v = versionTuple; return Double(v.major) + Double(v.minor) / 10.0
     }
     static var osBuild: String {
+#if targetEnvironment(simulator)
+        if let build = ProcessInfo.processInfo.environment["SIMULATOR_RUNTIME_BUILD_VERSION"], !build.isEmpty {
+            return build
+        }
+        return "Unknown"
+#else
         var size: size_t = 0
-        guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 else {
-            return "Unknown"
+        if sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 {
+            var value = [CChar](repeating: 0, count: size)
+            if sysctlbyname("kern.osversion", &value, &size, nil, 0) == 0 {
+                let build = String(cString: value)
+                if !build.isEmpty {
+                    return build
+                }
+            }
         }
-        var value = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("kern.osversion", &value, &size, nil, 0) == 0 else {
-            return "Unknown"
+
+        let versionString = ProcessInfo.processInfo.operatingSystemVersionString
+        if let range = versionString.range(of: "Build ") {
+            let build = versionString[range.upperBound...].prefix { $0.isLetter || $0.isNumber }
+            if !build.isEmpty {
+                return String(build)
+            }
         }
-        return String(cString: value)
+        return "Unknown"
+#endif
     }
     static var machineName: String {
         var s = utsname(); uname(&s)

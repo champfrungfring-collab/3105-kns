@@ -5,6 +5,14 @@ enum ExploitSupportPolicy {
     static let verifiedIOS18Range = "18.0–18.7.1"
     static let verifiedIOS26Range = "26.0–26.6.1"
 
+    // Releases recognized by the version detector, but not verified for exploit use.
+    // Keep this list separate from supportsKernelExploit/isSupported.
+    static let recognizedNewerReleases: [(major: Int, minor: Int, patch: Int)] = [
+        (26, 6, 2),
+        (27, 0, 1),
+        (27, 3, 1)
+    ]
+
     static let verifiedIOS27Builds: [(beta: Int, publicBeta: Int?, build: String)] = [
         (1, nil, "24A5355q"),
         (2, nil, "24A5370h"),
@@ -18,6 +26,16 @@ enum ExploitSupportPolicy {
 
     static func iOS27PublicBetaNumber(for build: String) -> Int? {
         verifiedIOS27Builds.first { $0.build == build }?.publicBeta
+    }
+
+    /// Returns true when the version detector recognizes a release covered by
+    /// CompatibilityKit's mock detection tests. This does NOT imply runtime or
+    /// kernel-exploit compatibility.
+    static func recognizesVersion(major: Int, minor: Int, patch: Int) -> Bool {
+        guard major >= 0, minor >= 0, patch >= 0 else { return false }
+        return recognizedNewerReleases.contains {
+            $0.major == major && $0.minor == minor && $0.patch == patch
+        }
     }
 
     static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
