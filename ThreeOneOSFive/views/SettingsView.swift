@@ -173,6 +173,34 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.vertical, 2)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Detected releases")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+                            ObsidianBadge(
+                                text: "DETECTION ONLY",
+                                foreground: AppTheme.warnAmber,
+                                background: AppTheme.warnAmber.opacity(0.12)
+                            )
+                        }
+
+                        ForEach(ExploitSupportPolicy.recognizedNewerReleases.indices, id: \\.self) { index in
+                            let release = ExploitSupportPolicy.recognizedNewerReleases[index]
+                            HStack {
+                                Text("iOS \\(release.major).\\(release.minor).\\(release.patch)")
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Spacer()
+                                Text("Not runtime verified")
+                                    .font(.caption2)
+                                    .foregroundStyle(AppTheme.warnAmber)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 6)
                 } header: {
                     Text(language.text("settings.verified_versions"))
                         .foregroundStyle(AppTheme.textMuted)

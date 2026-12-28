@@ -278,6 +278,38 @@ struct OnboardingView: View {
                 }
                 .padding(14)
                 .obsidianCard(cornerRadius: 14, elevated: false)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(AppTheme.warnAmber)
+                        Text("Detected releases")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        ObsidianBadge(
+                            text: "DETECTION ONLY",
+                            foreground: AppTheme.warnAmber,
+                            background: AppTheme.warnAmber.opacity(0.12)
+                        )
+                    }
+
+                    ForEach(ExploitSupportPolicy.recognizedNewerReleases.indices, id: \\.self) { index in
+                        let release = ExploitSupportPolicy.recognizedNewerReleases[index]
+                        HStack(spacing: 8) {
+                            Text("iOS \\(release.major).\\(release.minor).\\(release.patch)")
+                                .font(.caption.monospaced().weight(.medium))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+                            Text("Not runtime verified")
+                                .font(.caption2)
+                                .foregroundStyle(AppTheme.warnAmber)
+                        }
+                        .padding(.leading, 24)
+                    }
+                }
+                .padding(14)
+                .obsidianCard(cornerRadius: 14, elevated: false)
             }
 
             Text(language.text("onboarding.versions_footer", AppInfo.osVersion, AppInfo.osBuild))
