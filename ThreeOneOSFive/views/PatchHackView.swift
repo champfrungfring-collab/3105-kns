@@ -862,7 +862,7 @@ struct PatchHackView: View {
             return
         }
         let major = AppInfo.versionTuple.major
-        let maxTicks = major >= 26 ? 1200 : 180
+        let maxTicks = major >= 27 ? 2400 : (major >= 26 ? 1200 : 180)
         var ticks = 0
         while !containerInspectionAllowed, ticks < maxTicks {
             try? await Task.sleep(nanoseconds: 250_000_000)
@@ -1391,16 +1391,20 @@ struct PatchHackView: View {
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
             let major = AppInfo.versionTuple.major
-            let maxTicks = major >= 26 ? 1200 : 180
+            let maxTicks = major >= 27 ? 2400 : (major >= 26 ? 1200 : 180)
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                return major >= 26
-                    ? "เริ่มระบบนานเกิน 5 นาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
-                    : "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                if major >= 27 {
+                    return "เริ่มระบบนานเกิน 10 นาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                }
+                if major >= 26 {
+                    return "เริ่มระบบนานเกิน 5 นาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                }
+                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
