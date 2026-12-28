@@ -168,19 +168,9 @@ class AppState: ObservableObject {
     }
 
     private func maybeAutoRunKernelExploit() {
-        // iOS 17–25: defer native kexploit until user taps patch/files.
-        // Auto-start right after onboarding “เสร็จสิ้น” can crash on some devices (e.g. iPad 18.1.1).
-        guard KernelExploit.requiresSandboxEscape else {
-            log("app: kernel exploit deferred until patch (iOS < 26)")
-            return
-        }
-        guard !kernelExploitRunning,
-              !exploitStatus.isSuccess,
-              !exploitStatus.isFailed,
-              !autoRunAttempted else { return }
-        autoRunAttempted = true
-        log("app: starting kernel exploit automatically")
-        runKernelExploitIfNeeded()
+        // Never auto-start native exploit right after launch/onboarding — crashes on some
+        // devices (iPad 18.x, several iOS 26/27 units). User starts via patch / rescan / refresh.
+        log("app: kernel exploit deferred until patch or rescan (all supported iOS)")
     }
 
     private func refreshKernelExploitStatus() {

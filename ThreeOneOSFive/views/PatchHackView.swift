@@ -134,7 +134,7 @@ struct PatchHackView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .refreshable {
-                    await waitForExploitThenInspectIfNeeded()
+                    await waitForExploitThenInspectIfNeeded(userInitiated: true)
                     guard containerInspectionAllowed else { return }
                     await refreshInspectionAsync()
                     if onlineUpdateEnabled {
@@ -289,7 +289,7 @@ struct PatchHackView: View {
         HStack {
             Menu {
                 Button {
-                    scheduleInspectionIfReady()
+                    scheduleInspectionIfReady(userInitiated: true)
                 } label: {
                     Label(language.text("patch_hack.rescan"), systemImage: "arrow.clockwise")
                 }
@@ -850,19 +850,27 @@ struct PatchHackView: View {
         return true
     }
 
-    private func scheduleInspectionIfReady() {
+    private func scheduleInspectionIfReady(userInitiated: Bool = false) {
         if containerInspectionAllowed {
             refreshInspection()
             return
         }
-        Task { await waitForExploitThenInspectIfNeeded() }
+        guard userInitiated else { return }
+        Task { await waitForExploitThenInspectIfNeeded(userInitiated: true) }
     }
 
     @MainActor
-    private func waitForExploitThenInspectIfNeeded() async {
+    private func waitForExploitThenInspectIfNeeded(userInitiated: Bool = false) async {
         guard !containerInspectionAllowed else {
             refreshInspection()
             return
+        }
+        if userInitiated,
+           appState.kernelExploitApplicable,
+           !appState.kernelExploitRunning,
+           !appState.exploitStatus.isSuccess,
+           !appState.exploitStatus.isFailed {
+            appState.runKernelExploitIfNeeded()
         }
         let major = AppInfo.versionTuple.major
         let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
