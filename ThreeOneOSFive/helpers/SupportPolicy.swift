@@ -1,19 +1,18 @@
 import Foundation
 
 enum ExploitSupportPolicy {
-    static let verifiedIOS17Range = "17.0–17.7.x"
-    static let verifiedIOS18Range = "18.0–18.7.1"
-    static let verifiedIOS26Range = "26.0–26.6.2"
-    static let verifiedIOS27Range = "27.0.1, 27.3.1"
+    static let verifiedIOS17Range = "17.x"
+    static let verifiedIOS18Range = "18.x"
+    static let verifiedIOS26Range = "26.x"
+    static let verifiedIOS27Range = "27.x"
+
+    /// Next major not yet covered by kexploit offset tables.
+    private static let exclusiveUpperBoundMajor = 28
+
+    private static let supportedMajors: Set<Int> = [17, 18, 26, 27]
 
     // Releases recognized by the version detector, but not verified for exploit use.
-    // Keep this list separate from supportsKernelExploit/isSupported.
     static let recognizedNewerReleases: [(major: Int, minor: Int, patch: Int)] = []
-
-    private static let verifiedIOS27PointReleases: [(minor: Int, patch: Int)] = [
-        (0, 1),
-        (3, 1)
-    ]
 
     static let verifiedIOS27Builds: [(beta: Int, publicBeta: Int?, build: String)] = [
         (1, nil, "24A5355q"),
@@ -41,39 +40,16 @@ enum ExploitSupportPolicy {
     }
 
     static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
-        guard minor >= 0, patch >= 0 else { return false }
-
-        if major == 17 {
-            return minor <= 7
-        }
-
-        if major == 18 {
-            return minor < 7 || (minor == 7 && patch <= 1)
-        }
-
-        return false
+        major == 17 || major == 18
     }
 
     static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if supportsKernelExploit(major: major, minor: minor, patch: patch) {
-            return true
-        }
+        guard minor >= 0, patch >= 0 else { return false }
+        guard major < exclusiveUpperBoundMajor, supportedMajors.contains(major) else { return false }
 
-        if major == 26 {
-            guard minor >= 0, patch >= 0 else { return false }
-            return minor < 6 || (minor == 6 && patch <= 2)
+        if major == 27, minor == 0, patch == 0 {
+            return iOS27BetaNumber(for: build) != nil
         }
-
-        if major == 27 {
-            guard minor >= 0, patch >= 0 else { return false }
-            if minor == 0, patch == 0 {
-                return iOS27BetaNumber(for: build) != nil
-            }
-            return verifiedIOS27PointReleases.contains {
-                $0.minor == minor && $0.patch == patch
-            }
-        }
-
-        return false
+        return true
     }
 }
