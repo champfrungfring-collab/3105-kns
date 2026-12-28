@@ -7,6 +7,9 @@ cd "$ROOT"
 echo "==> Support policy unit checks (Swift)"
 swift scripts/verify_support_policy.swift
 
+echo "==> Device session routing sim (Python — iPhone14,5 / 27.3.1 / 24C101)"
+python3 scripts/pc_device_session_sim.py --profile iphone14_5_27_3_1
+
 SIM_NAME="${SIMULATOR_NAME:-iPhone 16}"
 DERIVED="${DERIVED_DATA_PATH:-build-simulator}"
 
