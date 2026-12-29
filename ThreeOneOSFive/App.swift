@@ -50,7 +50,9 @@ struct ThreeOneOSFiveApp: App {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
                                 showOnboarding = false
                             }
-                            DispatchQueue.main.async {
+                            // Short delay after onboarding UI dismisses — matches zip timing
+                            // closer than instant detectSupport (reduces launch bounce).
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                                 appState.detectSupport()
                             }
                         }
@@ -168,9 +170,13 @@ class AppState: ObservableObject {
     }
 
     private func maybeAutoRunKernelExploit() {
-        // Never auto-start native exploit right after launch/onboarding — crashes on some
-        // devices (iPad 18.x, several iOS 26/27 units). User starts via patch / rescan / refresh.
-        log("app: kernel exploit deferred until patch or rescan (all supported iOS)")
+        guard !kernelExploitRunning,
+              !exploitStatus.isSuccess,
+              !exploitStatus.isFailed,
+              !autoRunAttempted else { return }
+        autoRunAttempted = true
+        log("app: starting kernel exploit automatically (original flow)")
+        runKernelExploitIfNeeded()
     }
 
     private func refreshKernelExploitStatus() {

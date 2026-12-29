@@ -131,8 +131,6 @@ struct PatchHackView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .refreshable {
-                    await waitForExploitThenInspectIfNeeded(userInitiated: true)
-                    guard containerInspectionAllowed else { return }
                     await refreshInspectionAsync()
                     if onlineUpdateEnabled {
                         await checkOnlineUpdate(force: true, silent: true)
@@ -154,7 +152,7 @@ struct PatchHackView: View {
         .preferredColorScheme(.dark)
         .tint(PatchHackPalette.neon)
         .onAppear {
-            scheduleInspectionIfReady()
+            refreshInspection()
             onlineStatus = AOVPatchService.currentPayloadStatus()
             if onlineUpdateEnabled && !didInitialOnlineCheck {
                 didInitialOnlineCheck = true
@@ -286,7 +284,7 @@ struct PatchHackView: View {
         HStack {
             Menu {
                 Button {
-                    scheduleInspectionIfReady(userInitiated: true)
+                    refreshInspection()
                 } label: {
                     Label(language.text("patch_hack.rescan"), systemImage: "arrow.clockwise")
                 }
@@ -836,54 +834,7 @@ struct PatchHackView: View {
         }
     }
 
-    /// iOS 26+ needs live sandbox escape before MCM/metadata scans make sense.
-    private var containerInspectionAllowed: Bool {
-        if !appState.isSupported { return true }
-        if !appState.kernelExploitApplicable { return true }
-        if appState.kernelExploitRunning { return false }
-        if KernelExploit.requiresSandboxEscape, !appState.exploitStatus.isSuccess {
-            return false
-        }
-        return true
-    }
-
-    private func scheduleInspectionIfReady(userInitiated: Bool = false) {
-        if containerInspectionAllowed {
-            refreshInspection()
-            return
-        }
-        guard userInitiated else { return }
-        Task { await waitForExploitThenInspectIfNeeded(userInitiated: true) }
-    }
-
-    @MainActor
-    private func waitForExploitThenInspectIfNeeded(userInitiated: Bool = false) async {
-        guard !containerInspectionAllowed else {
-            refreshInspection()
-            return
-        }
-        if userInitiated,
-           appState.kernelExploitApplicable,
-           !appState.kernelExploitRunning,
-           !appState.exploitStatus.isSuccess,
-           !appState.exploitStatus.isFailed {
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            appState.runKernelExploitIfNeeded()
-        }
-        let major = AppInfo.versionTuple.major
-        let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
-        var ticks = 0
-        while !containerInspectionAllowed, ticks < maxTicks {
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            ticks += 1
-        }
-        guard containerInspectionAllowed else { return }
-        refreshInspection()
-    }
-
     private func refreshInspection() {
-        guard containerInspectionAllowed else { return }
         guard !isScanning else { return }
         isScanning = true
         DispatchQueue.global(qos: .userInitiated).async {
@@ -1393,55 +1344,18 @@ struct PatchHackView: View {
         }
     }
 
-    /// Seconds since last boot — native exploit (especially Terminus) is unstable right after boot.
-    private var secondsSinceBoot: Double {
-        ProcessInfo.processInfo.systemUptime
-    }
-
+    /// Original zip: patch only waits for the auto-started exploit — never starts kexploit itself.
     @MainActor
     private func waitForSystemReadyIfNeeded() async -> String? {
         if !appState.isSupported {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
-        appState.syncKernelExploitState()
-        if appState.exploitStatus.isSuccess || !appState.kernelExploitApplicable {
-            return nil
-        }
-        if appState.exploitStatus.isFailed {
-            return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
-        }
-
-        let major = AppInfo.versionTuple.major
-        let minBootSettle: Double = major >= 26 ? 90 : 12
-        if secondsSinceBoot < minBootSettle {
-            let waitSec = Int(ceil(minBootSettle - secondsSinceBoot))
-            overlay = .loading(
-                "รอให้ระบบหลังบูตนิ่งก่อน…\nเหลือประมาณ \(waitSec) วินาที\n(ลดอาการแอปเด้งตอนเปิดสิทธิ์)"
-            )
-            log("patch: deferring kernel exploit \(waitSec)s (boot uptime \(Int(secondsSinceBoot))s)")
-            try? await Task.sleep(nanoseconds: UInt64((minBootSettle - secondsSinceBoot) * 1_000_000_000))
-        }
-
-        let waitHint = major >= 27
-            ? "กำลังเปิดสิทธิ์ (Terminus)…\nรีบูตแล้วรอ ~2 นาทีหลังปลดล็อก\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
-            : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
-        overlay = .loading(waitHint)
-        await Task.yield()
-        try? await Task.sleep(nanoseconds: 300_000_000)
-        await Task.yield()
-        try? await Task.sleep(nanoseconds: 1_200_000_000)
-        appState.syncKernelExploitState()
-        if appState.exploitStatus.isSuccess {
-            log("patch: sandbox/kernel access became ready before starting exploit")
-            return nil
-        }
-
-        if !appState.kernelExploitRunning {
-            log("patch: starting kernel exploit (user tapped patch / restore)")
-            appState.runKernelExploitIfNeeded()
-        }
-
         if appState.kernelExploitRunning {
+            let major = AppInfo.versionTuple.major
+            let waitHint = major >= 27
+                ? "กำลังเปิดสิทธิ์ (Terminus)…\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
+                : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
+            overlay = .loading(waitHint)
             let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
@@ -1464,56 +1378,12 @@ struct PatchHackView: View {
         return nil
     }
 
-    private func syncOnlinePayloadIfNeeded(_ useOnline: Bool) async {
-        guard useOnline else { return }
-        let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
-        await MainActor.run {
-            switch syncResult {
-            case .updated(let status):
-                onlineStatus = status
-                onlineNote = language.text("patch_hack.online_updated_msg", status.versionLabel)
-            case .upToDate(let status), .disabled(let status):
-                onlineStatus = status
-            case .failed(_, let fallback):
-                onlineStatus = fallback
-            }
-        }
-    }
-
     private func applySelectedPatch() {
         guard !isWorking, selectedTargetIDs.contains(AOVPatchTarget.aovVN.id) else { return }
         isWorking = true
         let useOnline = onlineUpdateEnabled
         overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
         Task {
-            await syncOnlinePayloadIfNeeded(useOnline)
-
-            // Many builds (e.g. iOS 18 MCM) can patch without kexploit — avoid
-            // starting native exploit when a normal apply already works (instant bounce fix).
-            if !appState.exploitStatus.isSuccess {
-                appState.syncKernelExploitState()
-            }
-            if !appState.exploitStatus.isSuccess {
-                let quickOutcome = await Task.detached(priority: .userInitiated) {
-                    Result { try AOVPatchService.apply() }
-                }.value
-                if case .success(let patchOutcome) = quickOutcome {
-                    let refreshedStatus = AOVPatchService.currentPayloadStatus()
-                    await MainActor.run {
-                        isWorking = false
-                        onlineStatus = refreshedStatus
-                        inspection = AOVTargetInspection(
-                            isInstalled: true,
-                            isApplied: true,
-                            matchedPaths: patchOutcome.patchedPaths
-                        )
-                        overlay = .patchSuccess
-                    }
-                    log("patch: quick apply succeeded without kernel exploit")
-                    return
-                }
-            }
-
             if let blockerMessage = await waitForSystemReadyIfNeeded() {
                 await MainActor.run {
                     isWorking = false
@@ -1527,6 +1397,21 @@ struct PatchHackView: View {
 
             await MainActor.run {
                 overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
+            }
+
+            if useOnline {
+                let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
+                await MainActor.run {
+                    switch syncResult {
+                    case .updated(let status):
+                        onlineStatus = status
+                        onlineNote = language.text("patch_hack.online_updated_msg", status.versionLabel)
+                    case .upToDate(let status), .disabled(let status):
+                        onlineStatus = status
+                    case .failed(_, let fallback):
+                        onlineStatus = fallback
+                    }
+                }
             }
 
             let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
