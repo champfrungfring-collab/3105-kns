@@ -1,4 +1,4 @@
-# Push/PR → Ubuntu validate. IPA → workflow_dispatch (+ tags) on GitHub-hosted macOS.
+# ChampFF: private repo + GitHub billing + hosted macOS + workflow_dispatch IPA.
 name: Build 3105 IPA
 
 on:
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   validate:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -40,24 +41,19 @@ jobs:
       always()
       && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
       && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
-    # macos-14 arm64 is not enabled on this account; use Intel-hosted label.
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Cache DerivedData
-        uses: actions/cache@v4
-        with:
-          path: build
-          key: deriveddata-3105-${{ hashFiles('ThreeOneOSFive.xcodeproj/project.pbxproj', 'ThreeOneOSFive/**/*.swift') }}
-          restore-keys: deriveddata-3105-
 
       - name: Show Xcode environment
         run: |
           xcodebuild -version
           xcodebuild -project ThreeOneOSFive.xcodeproj -list
+
+      - name: Simulator smoke (device build + policy on macOS)
+        run: bash scripts/simulator_smoke.sh
 
       - name: Restore pinned AirLift native library
         run: python3 scripts/fetch_airlift.py
@@ -74,9 +70,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
-            -jobs "$(sysctl -n hw.ncpu)" \
             ARCHS=arm64 \
-            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
