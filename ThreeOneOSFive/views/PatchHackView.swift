@@ -96,6 +96,12 @@ struct PatchHackView: View {
         if inspection.isApplied {
             return language.text("patch_hack.status_patched")
         }
+        if appState.kernelExploitApplicable,
+           !appState.exploitStatus.isSuccess,
+           !appState.exploitStatus.isFailed,
+           !appState.kernelExploitRunning {
+            return "รอเปิดสิทธิ์ระบบ…"
+        }
         return language.text("patch_hack.status_ready")
     }
 

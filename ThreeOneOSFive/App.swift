@@ -124,7 +124,7 @@ class AppState: ObservableObject {
 
     private var autoRunAttempted = false
     private var autoRunArmed = false
-    private var waitingScanBeforeAutoRun = false
+    private var deferredAutoRunWork: DispatchWorkItem?
 
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
@@ -169,7 +169,7 @@ class AppState: ObservableObject {
         armAutoKernelExploitWhenReady()
     }
 
-    /// Zip: auto kexploit once per launch — start after first scan, not during it (video bounce fix).
+    /// Auto kexploit once per launch — never immediately when scan ends (that matched your bounce before “พร้อม”).
     private func armAutoKernelExploitWhenReady() {
         guard kernelExploitApplicable,
               !kernelExploitRunning,
@@ -178,21 +178,35 @@ class AppState: ObservableObject {
               !autoRunAttempted,
               !autoRunArmed else { return }
         autoRunArmed = true
-        waitingScanBeforeAutoRun = true
-        log("app: auto kernel exploit armed — after first scan or 10s (same flow all iOS)")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            self?.kickAutoKernelExploitIfNeeded(reason: "10s fallback")
+
+        refreshKernelExploitStatus()
+        if exploitStatus.isSuccess {
+            log("app: sandbox already active — skip scheduled kexploit")
+            return
         }
+
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let bootRemain = max(0, 90 - uptime)
+        let postSettle: TimeInterval = 25
+        let delay = bootRemain + postSettle
+        log("app: kernel exploit scheduled in \(Int(delay))s (boot settle + quiet period, all iOS)")
+
+        deferredAutoRunWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.maybeAutoRunKernelExploit(reason: "deferred after launch")
+        }
+        deferredAutoRunWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
+    /// After scan: only re-check cached access — do not start kexploit here.
     func notifyInitialContainerScanFinished() {
-        kickAutoKernelExploitIfNeeded(reason: "after first scan")
-    }
-
-    private func kickAutoKernelExploitIfNeeded(reason: String) {
-        guard waitingScanBeforeAutoRun else { return }
-        waitingScanBeforeAutoRun = false
-        maybeAutoRunKernelExploit(reason: reason)
+        refreshKernelExploitStatus()
+        if exploitStatus.isSuccess {
+            deferredAutoRunWork?.cancel()
+            deferredAutoRunWork = nil
+            log("app: access OK after scan — cancelled scheduled kexploit")
+        }
     }
 
     private func maybeAutoRunKernelExploit(reason: String = "automatic") {
@@ -208,16 +222,17 @@ class AppState: ObservableObject {
     private func refreshKernelExploitStatus() {
         guard !kernelExploitRunning else { return }
 
-        if KernelExploit.requiresSandboxEscape {
-            if KernelExploit.hasSandboxAccess() {
-                if !exploitStatus.isSuccess {
-                    exploitStatus = .success(method: "kexploit")
-                    log("app: existing sandbox access is still active; skipping kernel exploit")
-                }
-            } else if exploitStatus.isSuccess {
-                exploitStatus = .notStarted
-                log("app: sandbox access is no longer active")
+        if KernelExploit.hasSandboxAccess() {
+            if !exploitStatus.isSuccess {
+                exploitStatus = .success(method: "kexploit")
+                log("app: sandbox access active (cached tokens or prior escape)")
             }
+            return
+        }
+
+        if KernelExploit.requiresSandboxEscape, exploitStatus.isSuccess {
+            exploitStatus = .notStarted
+            log("app: sandbox access is no longer active")
         }
     }
 
