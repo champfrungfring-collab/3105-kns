@@ -1408,10 +1408,34 @@ struct PatchHackView: View {
             }.value
 
             if case .failure(let applyError) = outcome,
-               shouldAttemptKernelExploitAfterApplyFailure(applyError),
                appState.kernelExploitApplicable,
                !appState.exploitStatus.isSuccess,
                !appState.exploitStatus.isFailed {
+                let tryExploit = shouldAttemptKernelExploitAfterApplyFailure(
+                    applyError,
+                    gameMarkedInstalled: inspection.isInstalled
+                )
+                if !tryExploit {
+                    log("patch: apply failed (\(applyError)); not starting kexploit for this error")
+                }
+                guard tryExploit else {
+                    await MainActor.run {
+                        isWorking = false
+                        onlineStatus = refreshedStatus
+                        if let patchError = applyError as? AOVPatchError {
+                            overlay = .error(
+                                title: language.text("patch_hack.apply_failed_title"),
+                                message: patchError.localizedDescription(language: language)
+                            )
+                        } else {
+                            overlay = .error(
+                                title: language.text("patch_hack.apply_failed_title"),
+                                message: applyError.localizedDescription
+                            )
+                        }
+                    }
+                    return
+                }
                 await MainActor.run {
                     overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
                 }
@@ -1473,10 +1497,18 @@ struct PatchHackView: View {
         }
     }
 
-    private func shouldAttemptKernelExploitAfterApplyFailure(_ error: Error) -> Bool {
+    private func shouldAttemptKernelExploitAfterApplyFailure(
+        _ error: Error,
+        gameMarkedInstalled: Bool
+    ) -> Bool {
         guard let patchError = error as? AOVPatchError else { return true }
         switch patchError {
-        case .gameNotInstalled, .payloadTargetNotFound, .bundledPayloadMissing, .noBackupFound:
+        case .gameNotInstalled, .payloadTargetNotFound:
+            // iOS 18.x: MCM returns "no sandbox token" before kexploit — apply reports missing game.
+            if gameMarkedInstalled { return true }
+            if AppInfo.versionTuple.major < 26 { return true }
+            return false
+        case .bundledPayloadMissing, .noBackupFound:
             return false
         case .patchEngine, .unexpected:
             return true
