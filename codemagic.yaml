@@ -1,0 +1,58 @@
+# Codemagic: faster macOS builds than GitHub-hosted queue (Dec 2026).
+# Setup: https://codemagic.io → Sign up → GitHub → Add app → Enable billing (pay-as-you-go).
+# Personal plan: 250 free M2 min/month, then ~$0.095/min (~$2 per 20-min IPA).
+workflows:
+  kns-3105-ipa:
+    name: 3105-KNS-IPA
+    max_build_duration: 120
+    instance_type: mac_mini_m4
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    environment:
+      vars:
+        XCODE_PROJECT: ThreeOneOSFive.xcodeproj
+        XCODE_SCHEME: "3105"
+      xcode: latest
+    scripts:
+      - name: Policy checks (Linux-free)
+        script: |
+          python3 scripts/verify_terminus_sources.py
+          python3 scripts/pc_device_session_sim.py --matrix --quiet
+          swift scripts/verify_support_policy.swift
+      - name: AirLift + ChOma symlinks
+        script: |
+          python3 scripts/fetch_airlift.py
+          CHOMA_INC="ThreeOneOSFive/XPF/external/ChOma/include"
+          rm -f "$CHOMA_INC/choma"
+          ln -sf ../src "$CHOMA_INC/choma"
+      - name: Build unsigned Release (iphoneos)
+        script: |
+          xcodebuild -version
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -scheme "3105" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package IPA
+        script: |
+          APP_PATH="build/Build/Products/Release-iphoneos/3105.app"
+          test -d "$APP_PATH"
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP_PATH" Payload/
+          zip -qry dist/3105-KNS.ipa Payload
+          rm -rf Payload
+          ls -lh dist/3105-KNS.ipa
+    artifacts:
+      - dist/3105-KNS.ipa
