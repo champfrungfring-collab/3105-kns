@@ -6,12 +6,9 @@ workflows:
     name: 3105-KNS-IPA
     max_build_duration: 120
     instance_type: mac_mini_m4
+    # IPA หลักใช้ GitHub Actions บน champfrungfring-collab (workflow_dispatch).
     triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: main
-          include: true
+      events: []
     environment:
       vars:
         XCODE_PROJECT: ThreeOneOSFive.xcodeproj
