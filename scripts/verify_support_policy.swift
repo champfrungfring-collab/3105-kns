@@ -3,20 +3,7 @@
 import Foundation
 
 enum ExploitSupportPolicy {
-    static let verifiedIOS27Builds: [(beta: Int, publicBeta: Int?, build: String)] = [
-        (1, nil, "24A5355q"),
-        (2, nil, "24A5370h"),
-        (3, 1, "24A5380h"),
-        (4, 2, "24A5390f")
-    ]
-
-    static let verifiedIOS27ReleaseBuilds: [(semver: String, build: String)] = [
-        ("27.3.1", "24C101")
-    ]
-
-    static func iOS27BetaNumber(for build: String) -> Int? {
-        verifiedIOS27Builds.first { $0.build == build }?.beta
-    }
+    static let verifiedIOS27Builds = ["24C5037i"]
 
     static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
@@ -25,27 +12,55 @@ enum ExploitSupportPolicy {
         return false
     }
 
-    private static func supportsIOS27(minor: Int, patch: Int, build: String) -> Bool {
+    static func supportsBadQuery(major: Int, minor: Int, patch: Int) -> Bool {
+        guard major == 26, minor >= 0, patch >= 0 else { return false }
+        return minor < 6 || (minor == 6 && patch <= 1)
+    }
+
+    static func supportsWorseQuery(major: Int, minor: Int, patch: Int, build: String? = nil) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
-        if minor == 0, patch == 0 { return iOS27BetaNumber(for: build) != nil }
-        if minor == 0, patch == 1 { return true }
-        if minor == 3, patch == 1 {
-            if let pinned = verifiedIOS27ReleaseBuilds.first(where: { $0.semver == "27.3.1" }) {
-                return pinned.build == build
+        if major == 26 {
+            return (minor == 6 && patch >= 2) || (minor == 7 && patch <= 2)
+        }
+        if major == 27 {
+            if minor == 3 {
+                if patch == 0, let build {
+                    return verifiedIOS27Builds.contains(build)
+                }
+                if patch >= 1 { return true }
+                return false
             }
-            return true
+            return minor < 2 || (minor == 2 && patch <= 1)
         }
         return false
     }
 
-    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if supportsKernelExploit(major: major, minor: minor, patch: patch) { return true }
-        if major == 26 {
-            guard minor >= 0, patch >= 0 else { return false }
-            return minor < 6 || (minor == 6 && patch <= 2)
-        }
-        if major == 27 { return supportsIOS27(minor: minor, patch: patch, build: build) }
+    static func supportsAirLift(major: Int, minor: Int, patch: Int) -> Bool {
+        major == 18 && minor == 7 && (2...10).contains(patch)
+    }
+
+    static func supportsAirLiftFallback(major: Int, minor: Int, patch: Int) -> Bool {
+        guard minor >= 0, patch >= 0 else { return false }
+        if major == 18 { return minor > 7 || (minor == 7 && patch > 10) }
+        if major == 26 { return minor > 7 || (minor == 7 && patch >= 3) }
         return false
+    }
+
+    static func supportsLegacyContainer(major: Int, minor: Int, patch: Int) -> Bool {
+        guard (major == 15 || major == 16), minor >= 0, patch >= 0 else { return false }
+        return minor <= 7
+    }
+
+    static func isExperimental(major: Int, minor: Int) -> Bool { false }
+
+    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
+        if supportsLegacyContainer(major: major, minor: minor, patch: patch) { return true }
+        if supportsKernelExploit(major: major, minor: minor, patch: patch) { return true }
+        if supportsAirLift(major: major, minor: minor, patch: patch) { return true }
+        if supportsBadQuery(major: major, minor: minor, patch: patch) { return true }
+        if supportsWorseQuery(major: major, minor: minor, patch: patch, build: build) { return true }
+        if supportsAirLiftFallback(major: major, minor: minor, patch: patch) { return true }
+        return isExperimental(major: major, minor: minor)
     }
 }
 
@@ -59,14 +74,17 @@ struct Case {
 }
 
 let cases: [Case] = [
-    // Verified matrix (must stay aligned with scripts/pc_device_session_sim.py MATRIX_PROFILE_IDS)
-    Case(major: 26, minor: 6, patch: 2, build: "X", expect: true, name: "26.6.2"),
-    Case(major: 26, minor: 6, patch: 3, build: "X", expect: false, name: "26.6.3 rejected"),
-    Case(major: 27, minor: 0, patch: 1, build: "24B123", expect: true, name: "27.0.1"),
-    Case(major: 27, minor: 3, patch: 1, build: "24C101", expect: true, name: "27.3.1 device build"),
-    Case(major: 27, minor: 3, patch: 1, build: "24C999", expect: false, name: "27.3.1 wrong build"),
-    Case(major: 27, minor: 0, patch: 0, build: "24A5390f", expect: true, name: "27.0 beta4"),
-    Case(major: 27, minor: 3, patch: 0, build: "24C101", expect: false, name: "27.3.0 rejected"),
+    Case(major: 16, minor: 0, patch: 0, build: "X", expect: true, name: "16.0 legacy container"),
+    Case(major: 17, minor: 7, patch: 0, build: "X", expect: true, name: "17.7 kernel"),
+    Case(major: 18, minor: 7, patch: 1, build: "X", expect: true, name: "18.7.1 kernel"),
+    Case(major: 18, minor: 7, patch: 5, build: "X", expect: true, name: "18.7.5 AirLift"),
+    Case(major: 26, minor: 6, patch: 1, build: "X", expect: true, name: "26.6.1 bad_query"),
+    Case(major: 26, minor: 6, patch: 2, build: "X", expect: true, name: "26.6.2 worse_query"),
+    Case(major: 26, minor: 7, patch: 3, build: "X", expect: true, name: "26.7.3 AirLift fallback"),
+    Case(major: 27, minor: 0, patch: 1, build: "24B123", expect: true, name: "27.0.1 worse_query"),
+    Case(major: 27, minor: 3, patch: 1, build: "24C101", expect: true, name: "27.3.1 worse_query"),
+    Case(major: 27, minor: 3, patch: 0, build: "24C101", expect: false, name: "27.3.0 wrong build"),
+    Case(major: 27, minor: 3, patch: 0, build: "24C5037i", expect: true, name: "27.3.0 beta gated build"),
 ]
 
 var failed = 0
@@ -79,7 +97,5 @@ for c in cases {
         print("OK \(c.name)")
     }
 }
-if failed > 0 {
-    exit(1)
-}
+if failed > 0 { exit(1) }
 print("verify_support_policy: all \(cases.count) cases passed")

@@ -23,6 +23,9 @@ if [[ ! -e "$CHOMA_INC/choma" ]]; then
   ln -sf ../src "$CHOMA_INC/choma"
 fi
 
+echo "==> Restore pinned AirLift native library"
+python3 scripts/fetch_airlift.py
+
 # Terminus uses device-only Mach layouts; gate CI on iphoneos (same as shipped IPA).
 echo "==> Build 3105 for iphoneos (unsigned device smoke)"
 xcodebuild \

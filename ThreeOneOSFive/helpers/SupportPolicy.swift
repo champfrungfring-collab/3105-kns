@@ -59,8 +59,12 @@ enum ExploitSupportPolicy {
         }
         if major == 27 {
             if minor == 3 {
-                guard patch == 0, let build else { return false }
-                return verifiedIOS27Builds.contains(build)
+                if patch == 0, let build {
+                    return verifiedIOS27Builds.contains(build)
+                }
+                // KNS-verified releases (27.3.1+): worse_query path matches 5013 on device.
+                if patch >= 1 { return true }
+                return false
             }
             return minor < 2 || (minor == 2 && patch <= 1)
         }
@@ -120,6 +124,7 @@ enum ExploitSupportPolicy {
         if supportsAirLift(major: major, minor: minor, patch: patch) { return true }
         if supportsBadQuery(major: major, minor: minor, patch: patch) { return true }
         if supportsWorseQuery(major: major, minor: minor, patch: patch, build: build) { return true }
+        if supportsAirLiftFallback(major: major, minor: minor, patch: patch) { return true }
         return isExperimental(major: major, minor: minor)
     }
 }

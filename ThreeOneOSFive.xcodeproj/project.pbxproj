@@ -20,6 +20,12 @@
 		3105S302 /* SandboxAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105S411; };
 		3105S303 /* SandboxDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105S412; };
 		3105S304 /* GrantRetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105S413; };
+		3105AF01 /* AirLiftPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105AF11; };
+		3105AF02 /* AirLiftService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105AF12; };
+		3105AF03 /* AirLiftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105AF13; };
+		3105AF04 /* GrappaHelper.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105AF14; };
+		3105AF05 /* AirliftRuntime.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 3105AF15; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy); }; };
+		3105AF06 /* airlift_bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105AF16; };
 		3105A220 /* kexploit_opa334.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A080; };
 		3105A221 /* offsets.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A081; };
 		3105A222 /* krw.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105A082; };
@@ -164,6 +170,13 @@
 		3105S411 /* SandboxAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxAccess.swift; sourceTree = "<group>"; };
 		3105S412 /* SandboxDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxDiagnostics.swift; sourceTree = "<group>"; };
 		3105S413 /* GrantRetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantRetry.swift; sourceTree = "<group>"; };
+		3105AF11 /* AirLiftPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirLiftPolicy.swift; sourceTree = "<group>"; };
+		3105AF12 /* AirLiftService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirLiftService.swift; sourceTree = "<group>"; };
+		3105AF13 /* AirLiftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirLiftView.swift; sourceTree = "<group>"; };
+		3105AF14 /* GrappaHelper.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ThirdParty/AirLift/GrappaHelper.m; sourceTree = SOURCE_ROOT; };
+		3105AF15 /* AirliftRuntime.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = AirliftRuntime.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		3105AF16 /* airlift_bridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = airlift_bridge.m; sourceTree = "<group>"; };
+		3105AF17 /* airlift_bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = airlift_bridge.h; sourceTree = "<group>"; };
 		3105A050 /* ThreeOneOSFive-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "ThreeOneOSFive-Bridging-Header.h"; sourceTree = "<group>"; };
 		3105A060 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		3105A080 /* kexploit_opa334.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = kexploit_opa334.m; sourceTree = "<group>"; };
@@ -348,6 +361,7 @@
 			isa = PBXGroup;
 			children = (
 				3105A010 /* 3105.app */,
+				3105AF15 /* AirliftRuntime.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -363,6 +377,8 @@
 				3105F101 /* wallpaper_zip.h */,
 				3105S401 /* worse_query.m */,
 				3105S402 /* worse_query.h */,
+				3105AF16 /* airlift_bridge.m */,
+				3105AF17 /* airlift_bridge.h */,
 			);
 			path = exploit;
 			sourceTree = "<group>";
@@ -388,6 +404,7 @@
 				3105L104 /* RepositorySourcesView.swift */,
 				3105M003 /* PatchHackView.swift */,
 				3105M006 /* KeyAuthGateView.swift */,
+				3105AF13 /* AirLiftView.swift */,
 			);
 			path = views;
 			sourceTree = "<group>";
@@ -412,6 +429,8 @@
 				3105S411 /* SandboxAccess.swift */,
 				3105S412 /* SandboxDiagnostics.swift */,
 				3105S413 /* GrantRetry.swift */,
+				3105AF11 /* AirLiftPolicy.swift */,
+				3105AF12 /* AirLiftService.swift */,
 				3105B114 /* PatchProjectModels.swift */,
 				3105B115 /* PatchPackageCodec.swift */,
 				3105B116 /* PatchKeyStore.swift */,
@@ -476,8 +495,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3105A600;
 			buildPhases = (
+				3105AF20 /* Build AirLift runtime */,
 				3105A700 /* Sources */,
 				3105A300 /* Frameworks */,
+				3105AF21 /* Embed AirLift runtime */,
 				3105A800 /* Resources */,
 			);
 			buildRules = (
@@ -537,6 +558,41 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		3105AF20 /* Build AirLift runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/build_airlift_runtime.sh",
+				"$(SRCROOT)/ThirdParty/AirLift/AirliftFFI.xcframework/ios-arm64/libairlift_ffi.a",
+				"$(SRCROOT)/ThirdParty/AirLift/AirliftFFI.xcframework/ios-arm64-simulator/libairlift_ffi.a",
+			);
+			name = "Build AirLift runtime";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/AirliftRuntime.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "bash \"$SRCROOT/scripts/build_airlift_runtime.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		3105AF21 /* Embed AirLift runtime */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				3105AF05 /* AirliftRuntime.framework in Embed Frameworks */,
+			);
+			name = "Embed AirLift runtime";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		3105A700 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -567,6 +623,11 @@
 				3105S302,
 				3105S303,
 				3105S304,
+				3105AF01,
+				3105AF02,
+				3105AF03,
+				3105AF04,
+				3105AF06,
 				3105B214,
 				3105B215,
 				3105B216,
@@ -700,7 +761,9 @@
 				);
 				MARKETING_VERSION = 1.2.0;
 				OTHER_LDFLAGS = (
-
+				"-lc++",
+				"-Wl,-u,_ALGetGrappaToken",
+				"-Wl,-export_dynamic",
 				"-lz",
 				"-lsandbox",
 				"-framework",
@@ -771,7 +834,9 @@
 				);
 				MARKETING_VERSION = 1.2.0;
 				OTHER_LDFLAGS = (
-
+				"-lc++",
+				"-Wl,-u,_ALGetGrappaToken",
+				"-Wl,-export_dynamic",
 				"-lz",
 				"-lsandbox",
 				"-framework",

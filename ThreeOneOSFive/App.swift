@@ -173,9 +173,9 @@ class AppState: ObservableObject {
             return
         }
 
-        if SandboxAccess.needsAirLift {
+        if SandboxAccess.needsAirLift || AirLiftService.usesAirLiftHomeMode {
             exploitStatus = .notStarted
-            log("app: AirLift pairing required for this iOS build (direct patch UI limited)")
+            log("app: AirLift pairing mode — open Settings → AirLift before patching")
             return
         }
 
@@ -235,8 +235,11 @@ class AppState: ObservableObject {
 
     @MainActor
     func prepareKernelExploitForPatchIfNeeded() async -> String? {
-        if SandboxAccess.needsAirLift {
-            return "iOS รุ่นนี้ต้องใช้โหมด AirLift (ยังไม่มีใน 3105) — ใช้ 5013-KNS หรือ iOS 17–18 / 26 bad_query"
+        if SandboxAccess.needsAirLift || AirLiftService.usesAirLiftHomeMode {
+            if !AirLiftService.shared.isConnected {
+                return "ต้องตั้งค่า AirLift (Settings → AirLift) ให้ pairing พร้อมก่อนแพตช์"
+            }
+            return nil
         }
         if KernelExploit.isLegacyContainerMode {
             return nil
@@ -292,7 +295,7 @@ class AppState: ObservableObject {
     }
 
     func runKernelExploitIfNeeded() {
-        guard !SandboxAccess.needsAirLift else { return }
+        guard !SandboxAccess.needsAirLift, !AirLiftService.usesAirLiftHomeMode else { return }
         let selectedBackend = SandboxAccess.backend
         if selectedBackend == .badQuery || selectedBackend == .worseQuery {
             runQueryAccessSetup(backend: selectedBackend, forceFresh: true)

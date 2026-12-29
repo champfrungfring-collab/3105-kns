@@ -30,6 +30,9 @@ jobs:
           xcodebuild -version
           xcodebuild -project ThreeOneOSFive.xcodeproj -list
 
+      - name: Restore pinned AirLift native library
+        run: python3 scripts/fetch_airlift.py
+
       - name: Build 3105 (Release / iphoneos, unsigned)
         run: |
           CHOMA_INC="ThreeOneOSFive/XPF/external/ChOma/include"

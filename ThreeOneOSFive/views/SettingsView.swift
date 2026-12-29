@@ -84,16 +84,25 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent {
-                        Text(ExploitRouter.logSummary(
-                            major: AppInfo.versionTuple.major,
-                            isA18Above: false
-                        ))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(AppTheme.textMuted)
-                        .multilineTextAlignment(.trailing)
+                        Text(SandboxAccess.backend.displayName)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(AppTheme.textMuted)
                     } label: {
                         Text(language.text("settings.exploit_engine"))
                             .foregroundStyle(AppTheme.textPrimary)
+                    }
+                    if AirLiftService.canConnectOnCurrentOS {
+                        NavigationLink {
+                            AirLiftView(wrapsInNavigation: false)
+                        } label: {
+                            Label {
+                                Text(language.text("airlift.title"))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                            } icon: {
+                                Image(systemName: "link")
+                                    .foregroundStyle(AppTheme.accent)
+                            }
+                        }
                     }
                     if ExploitPreferences.showsPeV1FastSearchToggle {
                         Toggle(isOn: $peV1FastSearch) {
@@ -312,8 +321,8 @@ struct SettingsView: View {
     }
 
     private var exploitSectionFooter: String {
-        if AppInfo.versionTuple.major >= 27 {
-            return language.text("settings.exploit_section_footer_terminus")
+        if SandboxAccess.needsAirLift || AirLiftService.usesAirLiftHomeMode {
+            return language.text("airlift.settings_footer")
         }
         return language.text("settings.exploit_section_footer")
     }
