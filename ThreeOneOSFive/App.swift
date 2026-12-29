@@ -123,10 +123,6 @@ class AppState: ObservableObject {
     @Published var kernelExploitRunning = false
 
     private var autoRunAttempted = false
-    private var autoRunScheduled = false
-    private var autoRunWork: DispatchWorkItem?
-    /// Same delay on every iOS — zip auto-starts exploit, but not in the same moment as first scan (video crash).
-    private let autoExploitDelaySeconds: TimeInterval = 8
 
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
@@ -168,45 +164,16 @@ class AppState: ObservableObject {
         guard applicable else { return }
 
         refreshKernelExploitStatus()
-        scheduleAutoKernelExploitOnce()
-    }
-
-    private func scheduleAutoKernelExploitOnce() {
-        guard kernelExploitApplicable,
-              !autoRunScheduled,
-              !autoRunAttempted,
-              !kernelExploitRunning,
-              !exploitStatus.isSuccess,
-              !exploitStatus.isFailed else { return }
-        autoRunScheduled = true
-        log("app: auto kernel exploit in \(Int(autoExploitDelaySeconds))s (zip flow, all iOS)")
-        autoRunWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.maybeAutoRunKernelExploit()
-        }
-        autoRunWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + autoExploitDelaySeconds, execute: work)
-    }
-
-    private func cancelScheduledAutoKernelExploit() {
-        autoRunWork?.cancel()
-        autoRunWork = nil
-        autoRunScheduled = false
+        maybeAutoRunKernelExploit()
     }
 
     private func maybeAutoRunKernelExploit() {
-        guard !autoRunAttempted else { return }
-        refreshKernelExploitStatus()
         guard !kernelExploitRunning,
               !exploitStatus.isSuccess,
-              !exploitStatus.isFailed else {
-            autoRunAttempted = true
-            cancelScheduledAutoKernelExploit()
-            return
-        }
+              !exploitStatus.isFailed,
+              !autoRunAttempted else { return }
         autoRunAttempted = true
-        cancelScheduledAutoKernelExploit()
-        log("app: starting kernel exploit automatically")
+        log("app: starting kernel exploit automatically (zip)")
         runKernelExploitIfNeeded()
     }
 
@@ -218,14 +185,15 @@ class AppState: ObservableObject {
                 exploitStatus = .success(method: "kexploit")
                 log("app: sandbox access already active — skip kexploit")
             }
-            cancelScheduledAutoKernelExploit()
             autoRunAttempted = true
             return
         }
 
-        if KernelExploit.requiresSandboxEscape, exploitStatus.isSuccess {
-            exploitStatus = .notStarted
-            log("app: sandbox access is no longer active")
+        if KernelExploit.requiresSandboxEscape {
+            if exploitStatus.isSuccess {
+                exploitStatus = .notStarted
+                log("app: sandbox access is no longer active")
+            }
         }
     }
 

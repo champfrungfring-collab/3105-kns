@@ -92,6 +92,11 @@ struct PatchHackView: View {
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
             return "เริ่มระบบไม่สำเร็จ"
         }
+        if appState.kernelExploitApplicable,
+           !appState.exploitStatus.isSuccess,
+           !appState.exploitStatus.isFailed {
+            return "กำลังเปิดสิทธิ์ระบบ..."
+        }
         if inspection.isApplied {
             return language.text("patch_hack.status_patched")
         }
@@ -102,7 +107,8 @@ struct PatchHackView: View {
         if !appState.isSupported || (appState.kernelExploitApplicable && appState.exploitStatus.isFailed) {
             return PatchHackPalette.restoreText
         }
-        if isWorking || isScanning || appState.kernelExploitRunning {
+        if isWorking || isScanning || appState.kernelExploitRunning
+            || (appState.kernelExploitApplicable && !appState.exploitStatus.isSuccess && !appState.exploitStatus.isFailed) {
             return PatchHackPalette.warnAmber
         }
         return PatchHackPalette.neon
@@ -131,6 +137,7 @@ struct PatchHackView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .refreshable {
+                    guard containerScanAllowed else { return }
                     await refreshInspectionAsync()
                     if onlineUpdateEnabled {
                         await checkOnlineUpdate(force: true, silent: true)
@@ -152,9 +159,7 @@ struct PatchHackView: View {
         .preferredColorScheme(.dark)
         .tint(PatchHackPalette.neon)
         .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                refreshInspection()
-            }
+            refreshInspectionIfAllowed()
             onlineStatus = AOVPatchService.currentPayloadStatus()
             if onlineUpdateEnabled && !didInitialOnlineCheck {
                 didInitialOnlineCheck = true
@@ -168,13 +173,8 @@ struct PatchHackView: View {
             onlineNote = nil
         }
         .onChange(of: appState.exploitStatus) { status in
-            if status.isSuccess, !isWorking, !isScanning, !appState.kernelExploitRunning {
-                refreshInspection()
-            }
-        }
-        .onChange(of: appState.kernelExploitRunning) { running in
-            if !running, appState.exploitStatus.isSuccess, !isWorking, !isScanning {
-                refreshInspection()
+            if (status.isSuccess || status.isFailed), !isWorking {
+                refreshInspectionIfAllowed()
             }
         }
     }
@@ -291,7 +291,7 @@ struct PatchHackView: View {
         HStack {
             Menu {
                 Button {
-                    refreshInspection()
+                    refreshInspectionIfAllowed()
                 } label: {
                     Label(language.text("patch_hack.rescan"), systemImage: "arrow.clockwise")
                 }
@@ -841,7 +841,19 @@ struct PatchHackView: View {
         }
     }
 
+    /// Zip scans on appear; on iOS 26+ / Terminus, inspect must not run alongside kexploit (video bounce).
+    private var containerScanAllowed: Bool {
+        if !appState.kernelExploitApplicable { return true }
+        return appState.exploitStatus.isSuccess || appState.exploitStatus.isFailed
+    }
+
+    private func refreshInspectionIfAllowed() {
+        guard containerScanAllowed else { return }
+        refreshInspection()
+    }
+
     private func refreshInspection() {
+        guard containerScanAllowed else { return }
         guard !isScanning else { return }
         if appState.kernelExploitRunning { return }
         isScanning = true
@@ -855,7 +867,7 @@ struct PatchHackView: View {
     }
 
     private func refreshInspectionAsync() async {
-        if appState.kernelExploitRunning { return }
+        guard containerScanAllowed, !appState.kernelExploitRunning else { return }
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = AOVPatchService.inspect()
