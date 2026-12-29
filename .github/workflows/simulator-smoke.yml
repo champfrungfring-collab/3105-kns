@@ -1,9 +1,9 @@
-name: Simulator smoke
+name: Simulator smoke (macOS)
 
+# Full Xcode smoke is billed on macOS runners. Use the ubuntu `validate` job on push/PR;
+# run this manually after GitHub Actions billing is healthy.
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [ main, master ]
 
 jobs:
   simulator-smoke:
