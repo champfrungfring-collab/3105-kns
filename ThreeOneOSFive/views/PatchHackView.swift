@@ -1393,11 +1393,17 @@ struct PatchHackView: View {
         }
     }
 
+    /// Seconds since last boot — native exploit (especially Terminus) is unstable right after boot.
+    private var secondsSinceBoot: Double {
+        ProcessInfo.processInfo.systemUptime
+    }
+
     @MainActor
     private func waitForSystemReadyIfNeeded() async -> String? {
         if !appState.isSupported {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
+        appState.syncKernelExploitState()
         if appState.exploitStatus.isSuccess || !appState.kernelExploitApplicable {
             return nil
         }
@@ -1406,14 +1412,32 @@ struct PatchHackView: View {
         }
 
         let major = AppInfo.versionTuple.major
+        let minBootSettle: Double = major >= 26 ? 90 : 12
+        if secondsSinceBoot < minBootSettle {
+            let waitSec = Int(ceil(minBootSettle - secondsSinceBoot))
+            overlay = .loading(
+                "รอให้ระบบหลังบูตนิ่งก่อน…\nเหลือประมาณ \(waitSec) วินาที\n(ลดอาการแอปเด้งตอนเปิดสิทธิ์)"
+            )
+            log("patch: deferring kernel exploit \(waitSec)s (boot uptime \(Int(secondsSinceBoot))s)")
+            try? await Task.sleep(nanoseconds: UInt64((minBootSettle - secondsSinceBoot) * 1_000_000_000))
+        }
+
         let waitHint = major >= 27
             ? "กำลังเปิดสิทธิ์ (Terminus)…\nรีบูตแล้วรอ ~2 นาทีหลังปลดล็อก\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
             : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
         overlay = .loading(waitHint)
         await Task.yield()
-        try? await Task.sleep(nanoseconds: 500_000_000)
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        await Task.yield()
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        appState.syncKernelExploitState()
+        if appState.exploitStatus.isSuccess {
+            log("patch: sandbox/kernel access became ready before starting exploit")
+            return nil
+        }
 
         if !appState.kernelExploitRunning {
+            log("patch: starting kernel exploit (user tapped patch / restore)")
             appState.runKernelExploitIfNeeded()
         }
 
@@ -1462,6 +1486,34 @@ struct PatchHackView: View {
         let useOnline = onlineUpdateEnabled
         overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
         Task {
+            await syncOnlinePayloadIfNeeded(useOnline)
+
+            // Many builds (e.g. iOS 18 MCM) can patch without kexploit — avoid
+            // starting native exploit when a normal apply already works (instant bounce fix).
+            if !appState.exploitStatus.isSuccess {
+                appState.syncKernelExploitState()
+            }
+            if !appState.exploitStatus.isSuccess {
+                let quickOutcome = await Task.detached(priority: .userInitiated) {
+                    Result { try AOVPatchService.apply() }
+                }.value
+                if case .success(let patchOutcome) = quickOutcome {
+                    let refreshedStatus = AOVPatchService.currentPayloadStatus()
+                    await MainActor.run {
+                        isWorking = false
+                        onlineStatus = refreshedStatus
+                        inspection = AOVTargetInspection(
+                            isInstalled: true,
+                            isApplied: true,
+                            matchedPaths: patchOutcome.patchedPaths
+                        )
+                        overlay = .patchSuccess
+                    }
+                    log("patch: quick apply succeeded without kernel exploit")
+                    return
+                }
+            }
+
             if let blockerMessage = await waitForSystemReadyIfNeeded() {
                 await MainActor.run {
                     isWorking = false
@@ -1476,8 +1528,6 @@ struct PatchHackView: View {
             await MainActor.run {
                 overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
             }
-
-            await syncOnlinePayloadIfNeeded(useOnline)
 
             let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
                 let applyResult: Result<AOVPatchOutcome, Error> = Result {

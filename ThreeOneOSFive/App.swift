@@ -176,19 +176,23 @@ class AppState: ObservableObject {
     private func refreshKernelExploitStatus() {
         guard !kernelExploitRunning else { return }
 
-        // iOS < 26: kernel R/W success persists (no sandbox probe)
-        // iOS >= 26: verify full sandbox escape is still active
-        if KernelExploit.requiresSandboxEscape {
-            if KernelExploit.hasSandboxAccess() {
-                if !exploitStatus.isSuccess {
-                    exploitStatus = .success(method: "kexploit")
-                    log("app: existing sandbox access is still active; skipping kernel exploit")
-                }
-            } else if exploitStatus.isSuccess {
-                exploitStatus = .notStarted
-                log("app: sandbox access is no longer active")
+        if KernelExploit.hasSandboxAccess() {
+            if !exploitStatus.isSuccess {
+                exploitStatus = .success(method: "kexploit")
+                log("app: sandbox/filesystem access already active; skipping kernel exploit")
             }
+            return
         }
+
+        if KernelExploit.requiresSandboxEscape, exploitStatus.isSuccess {
+            exploitStatus = .notStarted
+            log("app: sandbox access is no longer active")
+        }
+    }
+
+    /// Re-check cached Terminus tokens / live sandbox probe without starting exploit.
+    func syncKernelExploitState() {
+        refreshKernelExploitStatus()
     }
 
     func runKernelExploitIfNeeded() {
