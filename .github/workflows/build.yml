@@ -47,6 +47,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Image default is 16.4 (iOS 18.5 device platform baked in). Pin so CI never silently picks Xcode 26.x.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.4'
+
       - name: Show Xcode environment
         run: |
           xcodebuild -version
