@@ -568,7 +568,7 @@ enum PackageRepositoryPinnedWallpaperURLPolicy {
         }
         let components = url.pathComponents
         guard components.count >= 6,
-              components[1] == "ChampFF",
+              components[1] == "champfrungfring-collab",
               components[2] == "3105-kns" else {
             return false
         }
