@@ -39,6 +39,7 @@ struct PatchHackView: View {
     @State private var onlineStatus = AOVPatchService.currentPayloadStatus()
     @State private var onlineNote: String?
     @State private var didInitialOnlineCheck = false
+    @State private var didNoteInitialScan = false
     @State private var showOnlinePasswordModal = false
     @State private var onlinePasswordInput = ""
     @State private var onlinePasswordError: String?
@@ -834,24 +835,34 @@ struct PatchHackView: View {
         }
     }
 
+    private func noteInitialScanIfNeeded() {
+        guard !didNoteInitialScan else { return }
+        didNoteInitialScan = true
+        appState.noteInitialScanCompleted()
+    }
+
     private func refreshInspection() {
         guard !isScanning else { return }
+        if appState.kernelExploitRunning { return }
         isScanning = true
         DispatchQueue.global(qos: .userInitiated).async {
             let result = AOVPatchService.inspect()
             DispatchQueue.main.async {
                 inspection = result
                 isScanning = false
+                noteInitialScanIfNeeded()
             }
         }
     }
 
     private func refreshInspectionAsync() async {
+        if appState.kernelExploitRunning { return }
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = AOVPatchService.inspect()
                 DispatchQueue.main.async {
                     inspection = result
+                    noteInitialScanIfNeeded()
                     continuation.resume()
                 }
             }

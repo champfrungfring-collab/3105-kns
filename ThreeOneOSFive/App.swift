@@ -50,7 +50,9 @@ struct ThreeOneOSFiveApp: App {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
                                 showOnboarding = false
                             }
-                            appState.detectSupport()
+                            DispatchQueue.main.async {
+                                appState.detectSupport()
+                            }
                         }
                         .environment(\.appLanguage, language)
                         .environment(\.locale, language.locale)
@@ -121,6 +123,10 @@ class AppState: ObservableObject {
     @Published var kernelExploitRunning = false
 
     private var autoRunAttempted = false
+    private var autoRunScheduled = false
+    private var autoRunWork: DispatchWorkItem?
+    /// Zip auto kexploit once — after first scan + brief pause (all iOS); fallback if scan never finishes.
+    private let autoExploitFallbackSeconds: TimeInterval = 8
 
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
@@ -168,16 +174,49 @@ class AppState: ObservableObject {
         guard applicable else { return }
 
         refreshKernelExploitStatus()
-        maybeAutoRunKernelExploit()
+        scheduleLaunchAutoKernelExploitIfNeeded()
     }
 
-    private func maybeAutoRunKernelExploit() {
+    private func scheduleLaunchAutoKernelExploitIfNeeded() {
+        guard kernelExploitApplicable,
+              !autoRunScheduled,
+              !autoRunAttempted,
+              !kernelExploitRunning,
+              !exploitStatus.isSuccess,
+              !exploitStatus.isFailed else { return }
+        autoRunScheduled = true
+        log("app: auto kexploit scheduled (after scan or \(Int(autoExploitFallbackSeconds))s fallback, all iOS)")
+        armAutoKernelExploitWork(after: autoExploitFallbackSeconds, reason: "fallback timer")
+    }
+
+    /// Patch Hack finished first inspect — start kexploit after short pause (same zip flow, no scan+kexploit race).
+    func noteInitialScanCompleted() {
+        guard autoRunScheduled, !autoRunAttempted else { return }
+        armAutoKernelExploitWork(after: 0.75, reason: "after first scan")
+    }
+
+    private func armAutoKernelExploitWork(after delay: TimeInterval, reason: String) {
+        autoRunWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.maybeAutoRunKernelExploit(reason: reason)
+        }
+        autoRunWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func maybeAutoRunKernelExploit(reason: String = "automatic") {
+        guard !autoRunAttempted else { return }
+        refreshKernelExploitStatus()
         guard !kernelExploitRunning,
               !exploitStatus.isSuccess,
-              !exploitStatus.isFailed,
-              !autoRunAttempted else { return }
+              !exploitStatus.isFailed else {
+            autoRunAttempted = true
+            autoRunWork?.cancel()
+            return
+        }
         autoRunAttempted = true
-        log("app: starting kernel exploit automatically")
+        autoRunWork?.cancel()
+        log("app: starting kernel exploit automatically (\(reason))")
         runKernelExploitIfNeeded()
     }
 
