@@ -834,12 +834,6 @@ struct PatchHackView: View {
         }
     }
 
-    private func notifyAutoExploitAfterFirstScanIfNeeded() {
-        guard !didNotifyAutoExploitAfterFirstScan else { return }
-        didNotifyAutoExploitAfterFirstScan = true
-        appState.notifyInitialContainerScanFinished()
-    }
-
     private func refreshInspection() {
         guard !isScanning else { return }
         isScanning = true
@@ -848,7 +842,6 @@ struct PatchHackView: View {
             DispatchQueue.main.async {
                 inspection = result
                 isScanning = false
-                notifyAutoExploitAfterFirstScanIfNeeded()
             }
         }
     }
@@ -859,7 +852,6 @@ struct PatchHackView: View {
                 let result = AOVPatchService.inspect()
                 DispatchQueue.main.async {
                     inspection = result
-                    notifyAutoExploitAfterFirstScanIfNeeded()
                     continuation.resume()
                 }
             }
