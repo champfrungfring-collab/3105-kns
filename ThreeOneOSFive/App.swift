@@ -266,6 +266,8 @@ class AppState: ObservableObject {
         kernelExploitRunning = true
         kernelExploitSessionActive = true
         exploitStatus = .notStarted
+        let major = AppInfo.versionTuple.major
+        log("app: exploit plan: \(ExploitRouter.logSummary(major: major, isA18Above: false))")
         log("app: running kernel exploit on dedicated queue...")
         UIApplication.shared.isIdleTimerDisabled = true
         Self.kexploitQueue.async {
