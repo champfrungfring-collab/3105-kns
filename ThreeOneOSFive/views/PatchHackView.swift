@@ -39,7 +39,6 @@ struct PatchHackView: View {
     @State private var onlineStatus = AOVPatchService.currentPayloadStatus()
     @State private var onlineNote: String?
     @State private var didInitialOnlineCheck = false
-    @State private var didNotifyScanForAutoExploit = false
     @State private var showOnlinePasswordModal = false
     @State private var onlinePasswordInput = ""
     @State private var onlinePasswordError: String?
@@ -95,12 +94,6 @@ struct PatchHackView: View {
         }
         if inspection.isApplied {
             return language.text("patch_hack.status_patched")
-        }
-        if appState.kernelExploitApplicable,
-           !appState.exploitStatus.isSuccess,
-           !appState.exploitStatus.isFailed,
-           !appState.kernelExploitRunning {
-            return "รอเปิดสิทธิ์ระบบ…"
         }
         return language.text("patch_hack.status_ready")
     }
@@ -173,7 +166,7 @@ struct PatchHackView: View {
             onlineNote = nil
         }
         .onChange(of: appState.exploitStatus) { status in
-            if status.isSuccess {
+            if status.isSuccess, !isWorking, !isScanning {
                 refreshInspection()
             }
         }
@@ -841,12 +834,6 @@ struct PatchHackView: View {
         }
     }
 
-    private func notifyScanFinishedForAutoExploitOnce() {
-        guard !didNotifyScanForAutoExploit else { return }
-        didNotifyScanForAutoExploit = true
-        appState.notifyInitialContainerScanFinished()
-    }
-
     private func refreshInspection() {
         guard !isScanning else { return }
         isScanning = true
@@ -855,7 +842,6 @@ struct PatchHackView: View {
             DispatchQueue.main.async {
                 inspection = result
                 isScanning = false
-                notifyScanFinishedForAutoExploitOnce()
             }
         }
     }
@@ -866,7 +852,6 @@ struct PatchHackView: View {
                 let result = AOVPatchService.inspect()
                 DispatchQueue.main.async {
                     inspection = result
-                    notifyScanFinishedForAutoExploitOnce()
                     continuation.resume()
                 }
             }
@@ -1359,7 +1344,6 @@ struct PatchHackView: View {
         }
     }
 
-    /// Same on every iOS (reference zip): patch only waits for auto-started exploit — never starts it.
     @MainActor
     private func waitForSystemReadyIfNeeded() async -> String? {
         if !appState.isSupported {
@@ -1367,18 +1351,31 @@ struct PatchHackView: View {
         }
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
-            let maxTicks = 7200
+            let maxTicks = 180
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                return "เริ่มระบบนานเกินกำหนด ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่ (อย่าปิดระหว่างเปิดสิทธิ์)"
+                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
             return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
+        }
+        if appState.kernelExploitApplicable, KernelExploit.requiresSandboxEscape {
+            var settle = 0
+            while settle < 30,
+                  !appState.exploitStatus.isSuccess,
+                  !appState.exploitStatus.isFailed,
+                  !appState.kernelExploitRunning {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                settle += 1
+            }
+            if !appState.exploitStatus.isSuccess {
+                return "ยังเปิดสิทธิ์ไม่เสร็จ — รอจนสถานะพร้อมแล้วค่อยแพตช์ (อย่ากดซ้ำ)"
+            }
         }
         return nil
     }
