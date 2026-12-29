@@ -1,4 +1,4 @@
-# ChampFF: private repo + GitHub billing + hosted macOS + workflow_dispatch IPA.
+# IPA-first: push/PR = Ubuntu checks only; unsigned IPA = workflow_dispatch or tag v*.
 name: Build 3105 IPA
 
 on:
@@ -41,8 +41,7 @@ jobs:
       always()
       && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
       && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
-    # Intel queue often stalls; xlarge acquires faster when billing/spend limit is set.
-    runs-on: macos-15-xlarge
+    runs-on: macos-15-intel
     timeout-minutes: 90
 
     steps:

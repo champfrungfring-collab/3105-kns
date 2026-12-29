@@ -6,7 +6,7 @@ workflows:
     name: 3105-KNS-IPA
     max_build_duration: 120
     instance_type: mac_mini_m4
-    # IPA หลักใช้ GitHub Actions บน champfrungfring-collab (workflow_dispatch).
+    # IPA path: Start build manually in Codemagic UI (no auto push).
     triggering:
       events: []
     environment:
