@@ -40,8 +40,8 @@ jobs:
       always()
       && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
       && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
-    # macos-14 pool is often shorter queue than macos-15-intel (Dec 2026).
-    runs-on: macos-14
+    # macos-14 arm64 is not enabled on this account; use Intel-hosted label.
+    runs-on: macos-15-intel
     timeout-minutes: 120
 
     steps:
