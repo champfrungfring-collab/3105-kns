@@ -39,6 +39,7 @@ struct PatchHackView: View {
     @State private var onlineStatus = AOVPatchService.currentPayloadStatus()
     @State private var onlineNote: String?
     @State private var didInitialOnlineCheck = false
+    @State private var didNotifyScanForAutoExploit = false
     @State private var showOnlinePasswordModal = false
     @State private var onlinePasswordInput = ""
     @State private var onlinePasswordError: String?
@@ -834,6 +835,12 @@ struct PatchHackView: View {
         }
     }
 
+    private func notifyScanFinishedForAutoExploitOnce() {
+        guard !didNotifyScanForAutoExploit else { return }
+        didNotifyScanForAutoExploit = true
+        appState.notifyInitialContainerScanFinished()
+    }
+
     private func refreshInspection() {
         guard !isScanning else { return }
         isScanning = true
@@ -842,6 +849,7 @@ struct PatchHackView: View {
             DispatchQueue.main.async {
                 inspection = result
                 isScanning = false
+                notifyScanFinishedForAutoExploitOnce()
             }
         }
     }
@@ -852,6 +860,7 @@ struct PatchHackView: View {
                 let result = AOVPatchService.inspect()
                 DispatchQueue.main.async {
                     inspection = result
+                    notifyScanFinishedForAutoExploitOnce()
                     continuation.resume()
                 }
             }
@@ -1352,14 +1361,14 @@ struct PatchHackView: View {
         }
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
-            let maxTicks = 180
+            let maxTicks = 7200
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                return "เริ่มระบบนานเกินกำหนด ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่ (อย่าปิดระหว่างเปิดสิทธิ์)"
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {

@@ -50,7 +50,9 @@ struct ThreeOneOSFiveApp: App {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
                                 showOnboarding = false
                             }
-                            appState.detectSupport()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                                appState.detectSupport()
+                            }
                         }
                         .environment(\.appLanguage, language)
                         .environment(\.locale, language.locale)
@@ -121,6 +123,8 @@ class AppState: ObservableObject {
     @Published var kernelExploitRunning = false
 
     private var autoRunAttempted = false
+    private var autoRunArmed = false
+    private var waitingScanBeforeAutoRun = false
 
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
@@ -162,16 +166,42 @@ class AppState: ObservableObject {
         guard applicable else { return }
 
         refreshKernelExploitStatus()
-        maybeAutoRunKernelExploit()
+        armAutoKernelExploitWhenReady()
     }
 
-    private func maybeAutoRunKernelExploit() {
+    /// Zip: auto kexploit once per launch — start after first scan, not during it (video bounce fix).
+    private func armAutoKernelExploitWhenReady() {
+        guard kernelExploitApplicable,
+              !kernelExploitRunning,
+              !exploitStatus.isSuccess,
+              !exploitStatus.isFailed,
+              !autoRunAttempted,
+              !autoRunArmed else { return }
+        autoRunArmed = true
+        waitingScanBeforeAutoRun = true
+        log("app: auto kernel exploit armed — after first scan or 10s (same flow all iOS)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            self?.kickAutoKernelExploitIfNeeded(reason: "10s fallback")
+        }
+    }
+
+    func notifyInitialContainerScanFinished() {
+        kickAutoKernelExploitIfNeeded(reason: "after first scan")
+    }
+
+    private func kickAutoKernelExploitIfNeeded(reason: String) {
+        guard waitingScanBeforeAutoRun else { return }
+        waitingScanBeforeAutoRun = false
+        maybeAutoRunKernelExploit(reason: reason)
+    }
+
+    private func maybeAutoRunKernelExploit(reason: String = "automatic") {
         guard !kernelExploitRunning,
               !exploitStatus.isSuccess,
               !exploitStatus.isFailed,
               !autoRunAttempted else { return }
         autoRunAttempted = true
-        log("app: starting kernel exploit automatically")
+        log("app: starting kernel exploit (\(reason))")
         runKernelExploitIfNeeded()
     }
 
@@ -191,6 +221,8 @@ class AppState: ObservableObject {
         }
     }
 
+    private var exploitBackgroundTask: UIBackgroundTaskIdentifier = .invalid
+
     func runKernelExploitIfNeeded() {
         refreshKernelExploitStatus()
         guard !kernelExploitRunning,
@@ -198,10 +230,19 @@ class AppState: ObservableObject {
               !exploitStatus.isFailed else { return }
         kernelExploitRunning = true
         exploitStatus = .notStarted
+        UIApplication.shared.isIdleTimerDisabled = true
+        if exploitBackgroundTask == .invalid {
+            exploitBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "kernel exploit") { }
+        }
         log("app: running kernel exploit on background...")
         DispatchQueue.global(qos: .userInitiated).async {
             let ok = KernelExploit.run()
             DispatchQueue.main.async {
+                UIApplication.shared.isIdleTimerDisabled = false
+                if self.exploitBackgroundTask != .invalid {
+                    UIApplication.shared.endBackgroundTask(self.exploitBackgroundTask)
+                    self.exploitBackgroundTask = .invalid
+                }
                 self.kernelExploitRunning = false
                 if ok {
                     self.exploitStatus = .success(method: "kexploit")
