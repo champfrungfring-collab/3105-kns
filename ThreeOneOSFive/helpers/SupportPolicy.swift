@@ -1,43 +1,28 @@
 import Foundation
 
-/// Upstream-style fail-closed checks, extended for verified point releases (26.6.2, 27.0.1, 27.3.1).
+enum PosterBoardSupport {
+    /// PosterBoard / WallpaperKit (Lock Screen wallpaper collections) only exists
+    /// on iOS 16+; on iOS 15 the feature is gated off cleanly.
+    static var isAvailable: Bool {
+        !ExploitSupportPolicy.isLegacyContainerMode(
+            major: ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        )
+    }
+}
+
 enum ExploitSupportPolicy {
+    static let verifiedIOS15Range = "15.0–15.7.x (MHA container mode)"
+    static let verifiedIOS16Range = "16.0–16.7.x (MHA / TrollStore)"
     static let verifiedIOS17Range = "17.0–17.7.x"
-    static let verifiedIOS18Range = "18.0–18.7.1"
-    static let verifiedIOS26Range = "26.0–26.6.2"
-    static let verifiedIOS27PointReleases = "27.0.1, 27.3.1"
-
-    static let verifiedIOS27Builds: [(beta: Int, publicBeta: Int?, build: String)] = [
-        (1, nil, "24A5355q"),
-        (2, nil, "24A5370h"),
-        (3, 1, "24A5380h"),
-        (4, 2, "24A5390f")
-    ]
-
-    static let verifiedIOS27ReleaseBuilds: [(semver: String, build: String)] = [
-        ("27.3.1", "24C101")
-    ]
-
-    static let recognizedNewerReleases: [(major: Int, minor: Int, patch: Int)] = [
-        (26, 6, 2),
-        (27, 0, 1),
-        (27, 3, 1)
-    ]
-
-    static func recognizesVersion(major: Int, minor: Int, patch: Int) -> Bool {
-        guard major >= 0, minor >= 0, patch >= 0 else { return false }
-        return recognizedNewerReleases.contains {
-            $0.major == major && $0.minor == minor && $0.patch == patch
-        }
-    }
-
-    static func iOS27BetaNumber(for build: String) -> Int? {
-        verifiedIOS27Builds.first { $0.build == build }?.beta
-    }
-
-    static func iOS27PublicBetaNumber(for build: String) -> Int? {
-        verifiedIOS27Builds.first { $0.build == build }?.publicBeta
-    }
+    static let verifiedIOS18Range = "18.0–18.7.1 · 18.7.2–18.7.10 (AirLift)"
+    static let verifiedIOS26BadQueryRange = "26.0–26.6.1"
+    static let verifiedIOS26WorseQueryRange = "26.6.2–26.7.2"
+    static let verifiedIOS26AirLiftFallbackRange = "26.7.3+ (AirLift)"
+    static let verifiedIOS27Range = "27.0–27.2.1"
+    static let verifiedIOS27BuildGatedRange = "27.3.0 beta 1 · 24C5037i"
+    /// Upstream 3106 v3.2.7 verified this beta build. Keep the build gate
+    /// separate from version ranges: later 27.3 betas are not covered.
+    static let verifiedIOS27Builds = ["24C5037i"]
 
     static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
@@ -53,45 +38,88 @@ enum ExploitSupportPolicy {
         return false
     }
 
-    private static func supportsIOS27(
+    /// bad_query still works on the builds it was verified for; it is kept as
+    /// the primary backend there because it also reaches System Data.
+    static func supportsBadQuery(major: Int, minor: Int, patch: Int) -> Bool {
+        guard major == 26, minor >= 0, patch >= 0 else { return false }
+        return minor < 6 || (minor == 6 && patch <= 1)
+    }
+
+    /// Direct access does not require AirLift/pairing. Only the verified
+    /// 27.3.0 beta build is eligible; an omitted or unknown build fails closed.
+    static func supportsWorseQuery(
+        major: Int,
         minor: Int,
         patch: Int,
-        build: String
+        build: String? = nil
     ) -> Bool {
         guard minor >= 0, patch >= 0 else { return false }
-
-        if minor == 0, patch == 0 {
-            return iOS27BetaNumber(for: build) != nil
+        if major == 26 {
+            return (minor == 6 && patch >= 2) || (minor == 7 && patch <= 2)
         }
-
-        if minor == 0, patch == 1 {
-            return true
-        }
-
-        if minor == 3, patch == 1 {
-            if let pinned = verifiedIOS27ReleaseBuilds.first(where: { $0.semver == "27.3.1" }) {
-                return pinned.build == build
+        if major == 27 {
+            if minor == 3 {
+                guard patch == 0, let build else { return false }
+                return verifiedIOS27Builds.contains(build)
             }
-            return true
+            return minor < 2 || (minor == 2 && patch <= 1)
         }
-
         return false
     }
 
-    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if supportsKernelExploit(major: major, minor: minor, patch: patch) {
-            return true
-        }
+    /// AirLift is a service-backed file transfer mode, not a kernel exploit
+    /// or a persistent local sandbox grant. Capabilities remain separate.
+    static func supportsAirLift(major: Int, minor: Int, patch: Int) -> Bool {
+        major == 18 && minor == 7 && (2...10).contains(patch)
+    }
 
+    /// Fallback pairing mode for iOS versions where direct kernel/worse_query
+    /// access was patched, while the AirTraffic sync transport (AirCard-iOS)
+    /// remains viable (iOS 18.7.11+/18.8+ and iOS 26.7.3+/26.8+).
+    static func supportsAirLiftFallback(major: Int, minor: Int, patch: Int) -> Bool {
+        guard minor >= 0, patch >= 0 else { return false }
+        if major == 18 {
+            return minor > 7 || (minor == 7 && patch > 10)
+        }
         if major == 26 {
-            guard minor >= 0, patch >= 0 else { return false }
-            return minor < 6 || (minor == 6 && patch <= 2)
+            return minor > 7 || (minor == 7 && patch >= 3)
         }
-
-        if major == 27 {
-            return supportsIOS27(minor: minor, patch: patch, build: build)
-        }
-
         return false
+    }
+
+    /// Full OS range where the AirLift AirTraffic transport can connect when
+    /// a pairing file + LocalDevVPN/StosVPN are present (iOS 18.0–27.2;
+    /// Apple patched the underlying transport in iOS 27.2 beta 3+).
+    static func supportsAirLiftTransport(major: Int, minor: Int, patch: Int) -> Bool {
+        guard minor >= 0, patch >= 0 else { return false }
+        if major == 18 || major == 26 { return true }
+        if major == 27 { return minor <= 2 }
+        return false
+    }
+
+    /// True for pre-iOS 16 systems where PosterBoard / WallpaperKit does not
+    /// exist. iOS 16 uses MHA/TrollStore container mode too, with PosterBoard.
+    static func isLegacyContainerMode(major: Int) -> Bool {
+        major > 0 && major < 16
+    }
+
+    static func supportsLegacyContainer(major: Int, minor: Int, patch: Int) -> Bool {
+        guard (major == 15 || major == 16), minor >= 0, patch >= 0 else { return false }
+        return minor <= 7
+    }
+
+    /// Kept for the experimental-features gate; no release currently maps
+    /// to an experimental tier.
+    static func isExperimental(major: Int, minor: Int) -> Bool {
+        false
+    }
+
+    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
+        if supportsLegacyContainer(major: major, minor: minor, patch: patch) { return true }
+        if supportsKernelExploit(major: major, minor: minor, patch: patch) { return true }
+        if supportsAirLift(major: major, minor: minor, patch: patch) { return true }
+        if supportsBadQuery(major: major, minor: minor, patch: patch) { return true }
+        if supportsWorseQuery(major: major, minor: minor, patch: patch, build: build) { return true }
+        return isExperimental(major: major, minor: minor)
     }
 }

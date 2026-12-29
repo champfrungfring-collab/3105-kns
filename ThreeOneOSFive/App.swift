@@ -21,6 +21,7 @@ struct ThreeOneOSFiveApp: App {
         setupLogCapture()
         AppTheme.configureGlobalAppearance()
         log("app: 3105 launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        SandboxAccess.prepare()
     }
 
     private var language: AppLanguage {
@@ -125,8 +126,8 @@ class AppState: ObservableObject {
 
     private static let kexploitQueue = DispatchQueue(label: "kns.kernel.exploit", qos: .utility)
     private(set) var kernelExploitSessionActive = false
+    private var autoRunAttempted = false
 
-    /// Skip KeyAuth / detectSupport / log upload while native kexploit is active (MCM + kread race).
     var shouldDeferSystemMaintenance: Bool {
         kernelExploitRunning || kernelExploitSessionActive
     }
@@ -156,38 +157,52 @@ class AppState: ObservableObject {
         }
 #endif
 
-        if !supported && ExploitSupportPolicy.recognizesVersion(
-            major: v.major, minor: v.minor, patch: v.patch
-        ) {
-            log("compatibility: detected iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)); version detection is recognized, but device runtime and exploit compatibility are not verified")
-        }
-
         unsupportedMessage = supported ? nil : "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))"
         if let unsupportedMessage {
             exploitStatus = .unsupported(unsupportedMessage)
             return
         }
 
-        let applicable = KernelExploit.isApplicable(
-            major: v.major,
-            minor: v.minor,
-            patch: v.patch,
-            build: AppInfo.osBuild
-        )
-        guard applicable else { return }
+        log("app: sandbox backend \(SandboxAccess.backend.displayName)")
+
+        if KernelExploit.isLegacyContainerMode {
+            if !exploitStatus.isSuccess {
+                exploitStatus = .success(method: "MHA container mode")
+                log("app: iOS \(AppInfo.osVersion) running in MHA/TrollStore container mode (kernel exploit skipped)")
+            }
+            return
+        }
+
+        if SandboxAccess.needsAirLift {
+            exploitStatus = .notStarted
+            log("app: AirLift pairing required for this iOS build (direct patch UI limited)")
+            return
+        }
+
+        let backend = SandboxAccess.backend
+        if backend == .badQuery || backend == .worseQuery {
+            runQueryAccessSetup(backend: backend, forceFresh: false)
+            return
+        }
+
+        guard kernelExploitApplicable else { return }
 
         refreshKernelExploitStatus()
+        maybeAutoRunKernelExploit()
     }
 
-    private var kernelExploitWaitMaxTicks: Int {
-        let major = AppInfo.versionTuple.major
-        if ExploitRouter.usesTerminus(major: major, isA18Above: false) {
-            return 1200
-        }
-        return 180
+    private func maybeAutoRunKernelExploit() {
+        guard !kernelExploitRunning,
+              !exploitStatus.isSuccess,
+              !exploitStatus.isFailed,
+              !autoRunAttempted else { return }
+        autoRunAttempted = true
+        log("app: starting kernel exploit automatically")
+        runKernelExploitIfNeeded()
     }
 
-    /// Wait while a kexploit started elsewhere is still running (45s DarkSword / up to 5 min Terminus).
+    private var kernelExploitWaitMaxTicks: Int { 240 }
+
     @MainActor
     func waitForKernelExploitFinishIfRunning() async -> String? {
         guard kernelExploitRunning else { return nil }
@@ -199,17 +214,36 @@ class AppState: ObservableObject {
         if kernelExploitRunning {
             return "เริ่มระบบนานเกินไป ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
         }
-        if kernelExploitApplicable && exploitStatus.isFailed {
+        if needsAccessForPatch && exploitStatus.isFailed {
             return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
         }
         return nil
     }
 
-    /// After patch apply failed — quiesce MCM/file I/O, then run kexploit once (patch-triggered only).
+    private var needsAccessForPatch: Bool {
+        switch SandboxAccess.backend {
+        case .legacyContainer:
+            return false
+        case .airLift:
+            return false
+        case .unsupported:
+            return false
+        default:
+            return kernelExploitApplicable || SandboxAccess.backend == .badQuery || SandboxAccess.backend == .worseQuery
+        }
+    }
+
     @MainActor
     func prepareKernelExploitForPatchIfNeeded() async -> String? {
+        if SandboxAccess.needsAirLift {
+            return "iOS รุ่นนี้ต้องใช้โหมด AirLift (ยังไม่มีใน 3105) — ใช้ 5013-KNS หรือ iOS 17–18 / 26 bad_query"
+        }
+        if KernelExploit.isLegacyContainerMode {
+            return nil
+        }
+
         refreshKernelExploitStatus()
-        guard kernelExploitApplicable else { return nil }
+        guard needsAccessForPatch else { return nil }
         if exploitStatus.isFailed {
             return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
         }
@@ -217,6 +251,14 @@ class AppState: ObservableObject {
 
         if let waitError = await waitForKernelExploitFinishIfRunning() {
             return waitError
+        }
+
+        let backend = SandboxAccess.backend
+        if backend == .badQuery || backend == .worseQuery {
+            log("app: quiesce 4s after patch/Container I/O before \(backend.displayName) probe")
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            runQueryAccessSetup(backend: backend, forceFresh: true)
+            return await waitForKernelExploitFinishIfRunning()
         }
 
         refreshKernelExploitStatus()
@@ -228,27 +270,19 @@ class AppState: ObservableObject {
         refreshKernelExploitStatus()
         guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
 
-        let uptime = ProcessInfo.processInfo.systemUptime
-        let settle = max(5.0, min(15.0, 120.0 - uptime))
-        log("app: patch flow settling \(String(format: "%.1f", settle))s before kernel exploit")
-        try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
-
-        refreshKernelExploitStatus()
-        guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
-
         log("app: starting kernel exploit (patch flow only)")
         runKernelExploitIfNeeded()
         return await waitForKernelExploitFinishIfRunning()
     }
 
-    func refreshKernelExploitStatus() {
+    private func refreshKernelExploitStatus() {
         guard !kernelExploitRunning else { return }
 
         if KernelExploit.requiresSandboxEscape {
             if KernelExploit.hasSandboxAccess() {
                 if !exploitStatus.isSuccess {
-                    exploitStatus = .success(method: "kexploit")
-                    log("app: existing sandbox access is still active; skipping kernel exploit")
+                    exploitStatus = .success(method: SandboxAccess.backend.displayName)
+                    log("app: existing \(SandboxAccess.backend.displayName) access is still active")
                 }
             } else if exploitStatus.isSuccess {
                 exploitStatus = .notStarted
@@ -258,6 +292,12 @@ class AppState: ObservableObject {
     }
 
     func runKernelExploitIfNeeded() {
+        guard !SandboxAccess.needsAirLift else { return }
+        let selectedBackend = SandboxAccess.backend
+        if selectedBackend == .badQuery || selectedBackend == .worseQuery {
+            runQueryAccessSetup(backend: selectedBackend, forceFresh: true)
+            return
+        }
         refreshKernelExploitStatus()
         guard !kernelExploitRunning,
               !kernelExploitSessionActive,
@@ -266,9 +306,8 @@ class AppState: ObservableObject {
         kernelExploitRunning = true
         kernelExploitSessionActive = true
         exploitStatus = .notStarted
-        let major = AppInfo.versionTuple.major
-        log("app: exploit plan: \(ExploitRouter.logSummary(major: major, isA18Above: false))")
-        log("app: running kernel exploit on dedicated queue...")
+        let backend = SandboxAccess.backend
+        log("app: running \(backend.displayName) access setup on dedicated queue...")
         UIApplication.shared.isIdleTimerDisabled = true
         Self.kexploitQueue.async {
             let ok = KernelExploit.run()
@@ -277,15 +316,45 @@ class AppState: ObservableObject {
                 self.kernelExploitSessionActive = false
                 UIApplication.shared.isIdleTimerDisabled = false
                 if ok {
-                    self.exploitStatus = .success(method: "kexploit")
-                    if KernelExploit.requiresSandboxEscape {
-                        log("app: kernel exploit success — sandbox access verified")
-                    } else {
-                        log("app: kernel exploit success — kernel access active")
-                    }
+                    self.exploitStatus = .success(method: backend.displayName)
+                    log("app: \(backend.displayName) access active")
                 } else {
-                    self.exploitStatus = .failed(method: "kexploit", code: -1)
-                    log("app: kernel exploit failed — relaunch the app before retrying")
+                    self.exploitStatus = .failed(method: backend.displayName, code: -1)
+                    if backend == .worseQuery && !SandboxAccess.hasAppGroup {
+                        log("app: worse_query needs an App Group; re-sign with AltStore/SideStore/Sideloadly")
+                    } else {
+                        log("app: \(backend.displayName) setup failed — relaunch the app before retrying")
+                    }
+                }
+            }
+        }
+    }
+
+    private func runQueryAccessSetup(backend: SandboxBackend, forceFresh: Bool) {
+        guard !kernelExploitRunning, isSupported,
+              SandboxAccess.backend == backend else { return }
+        kernelExploitRunning = true
+        kernelExploitSessionActive = true
+        if forceFresh || SandboxAccess.lastProbeResult == nil {
+            exploitStatus = .notStarted
+        }
+        log("app: verifying \(backend.displayName) access fresh=\(forceFresh)")
+        Self.kexploitQueue.async {
+            let ok = forceFresh ? KernelExploit.run() : SandboxAccess.probeCached()
+            DispatchQueue.main.async {
+                self.kernelExploitRunning = false
+                self.kernelExploitSessionActive = false
+                guard self.isSupported, SandboxAccess.backend == backend else { return }
+                if ok && SandboxAccess.lastProbeResult != true {
+                    self.exploitStatus = .notStarted
+                    return
+                }
+                if ok {
+                    self.exploitStatus = .success(method: backend.displayName)
+                    log("app: \(backend.displayName) access verified")
+                } else {
+                    self.exploitStatus = .failed(method: backend.displayName, code: -1)
+                    log("app: \(backend.displayName) access verification failed; manual retry is available")
                 }
             }
         }
