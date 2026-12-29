@@ -1,20 +1,22 @@
+# ChampFF style: Ubuntu validate on push; IPA on workflow_dispatch/tags via GitHub-hosted macOS.
 name: Build 3105 IPA
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
     tags:
       - 'v*'
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
+  workflow_dispatch:
 
 concurrency:
   group: build-3105-kns-${{ github.ref }}
-  # Manual IPA runs must not cancel a macOS job still waiting in GitHub's queue.
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   validate:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -33,4 +35,74 @@ jobs:
       - name: Support policy unit checks (Swift)
         run: swift scripts/verify_support_policy.swift
 
-  # IPA: 5013-kns → Actions → "Build KNS IPA (self-hosted)" → app 3105 or both
+  build-ipa:
+    needs: validate
+    if: |
+      always()
+      && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
+      && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode environment
+        run: |
+          xcodebuild -version
+          xcodebuild -project ThreeOneOSFive.xcodeproj -list
+
+      - name: Simulator smoke (device build + policy on macOS)
+        run: bash scripts/simulator_smoke.sh
+
+      - name: Restore pinned AirLift native library
+        run: python3 scripts/fetch_airlift.py
+
+      - name: Build 3105 (Release / iphoneos, unsigned)
+        run: |
+          CHOMA_INC="ThreeOneOSFive/XPF/external/ChOma/include"
+          rm -f "$CHOMA_INC/choma"
+          ln -sf ../src "$CHOMA_INC/choma"
+          xcodebuild \
+            -project ThreeOneOSFive.xcodeproj \
+            -scheme "3105" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/3105.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Build output not found at $APP_PATH"
+            find build -maxdepth 5
+            exit 1
+          fi
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP_PATH" Payload/
+          zip -qry dist/3105-KNS.ipa Payload
+          rm -rf Payload
+          ls -lh dist/3105-KNS.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3105-KNS-IPA
+          path: dist/*.ipa
+          if-no-files-found: error
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.ipa
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
