@@ -122,12 +122,6 @@ class AppState: ObservableObject {
     @Published var unsupportedMessage: String?
     @Published var kernelExploitRunning = false
 
-    private var autoRunAttempted = false
-    private var autoRunScheduled = false
-    private var autoRunWork: DispatchWorkItem?
-    /// Zip auto kexploit once — after first scan + brief pause (all iOS); fallback if scan never finishes.
-    private let autoExploitFallbackSeconds: TimeInterval = 8
-
     var kernelExploitApplicable: Bool {
         KernelExploit.isApplicable(
             major: AppInfo.versionTuple.major,
@@ -174,53 +168,65 @@ class AppState: ObservableObject {
         guard applicable else { return }
 
         refreshKernelExploitStatus()
-        scheduleLaunchAutoKernelExploitIfNeeded()
     }
 
-    private func scheduleLaunchAutoKernelExploitIfNeeded() {
-        guard kernelExploitApplicable,
-              !autoRunScheduled,
-              !autoRunAttempted,
-              !kernelExploitRunning,
-              !exploitStatus.isSuccess,
-              !exploitStatus.isFailed else { return }
-        autoRunScheduled = true
-        log("app: auto kexploit scheduled (after scan or \(Int(autoExploitFallbackSeconds))s fallback, all iOS)")
-        armAutoKernelExploitWork(after: autoExploitFallbackSeconds, reason: "fallback timer")
-    }
-
-    /// Patch Hack finished first inspect — start kexploit after short pause (same zip flow, no scan+kexploit race).
-    func noteInitialScanCompleted() {
-        guard autoRunScheduled, !autoRunAttempted else { return }
-        armAutoKernelExploitWork(after: 0.75, reason: "after first scan")
-    }
-
-    private func armAutoKernelExploitWork(after delay: TimeInterval, reason: String) {
-        autoRunWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.maybeAutoRunKernelExploit(reason: reason)
+    private var kernelExploitWaitMaxTicks: Int {
+        let major = AppInfo.versionTuple.major
+        if ExploitRouter.usesTerminus(major: major, isA18Above: false) {
+            return 1200
         }
-        autoRunWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        return 180
     }
 
-    private func maybeAutoRunKernelExploit(reason: String = "automatic") {
-        guard !autoRunAttempted else { return }
+    /// Wait while a kexploit started elsewhere is still running (45s DarkSword / up to 5 min Terminus).
+    @MainActor
+    func waitForKernelExploitFinishIfRunning() async -> String? {
+        guard kernelExploitRunning else { return nil }
+        var ticks = 0
+        while kernelExploitRunning && ticks < kernelExploitWaitMaxTicks {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            ticks += 1
+        }
+        if kernelExploitRunning {
+            return "เริ่มระบบนานเกินไป ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+        }
+        if kernelExploitApplicable && exploitStatus.isFailed {
+            return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
+        }
+        return nil
+    }
+
+    /// Patch tap only — never auto on launch/scan (avoids bounce right after「พร้อม」).
+    @MainActor
+    func prepareKernelExploitForPatchIfNeeded() async -> String? {
         refreshKernelExploitStatus()
-        guard !kernelExploitRunning,
-              !exploitStatus.isSuccess,
-              !exploitStatus.isFailed else {
-            autoRunAttempted = true
-            autoRunWork?.cancel()
-            return
+        guard kernelExploitApplicable else { return nil }
+        if exploitStatus.isFailed {
+            return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
         }
-        autoRunAttempted = true
-        autoRunWork?.cancel()
-        log("app: starting kernel exploit automatically (\(reason))")
+        guard !exploitStatus.isSuccess else { return nil }
+
+        if let waitError = await waitForKernelExploitFinishIfRunning() {
+            return waitError
+        }
+
+        refreshKernelExploitStatus()
+        guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
+
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let settle = max(2.5, min(12.0, 90.0 - uptime))
+        log("app: patch flow settling \(String(format: "%.1f", settle))s before kernel exploit")
+        try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+
+        refreshKernelExploitStatus()
+        guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
+
+        log("app: starting kernel exploit (patch flow only)")
         runKernelExploitIfNeeded()
+        return await waitForKernelExploitFinishIfRunning()
     }
 
-    private func refreshKernelExploitStatus() {
+    func refreshKernelExploitStatus() {
         guard !kernelExploitRunning else { return }
 
         if KernelExploit.requiresSandboxEscape {

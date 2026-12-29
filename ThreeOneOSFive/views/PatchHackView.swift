@@ -39,7 +39,6 @@ struct PatchHackView: View {
     @State private var onlineStatus = AOVPatchService.currentPayloadStatus()
     @State private var onlineNote: String?
     @State private var didInitialOnlineCheck = false
-    @State private var didNoteInitialScan = false
     @State private var showOnlinePasswordModal = false
     @State private var onlinePasswordInput = ""
     @State private var onlinePasswordError: String?
@@ -835,12 +834,6 @@ struct PatchHackView: View {
         }
     }
 
-    private func noteInitialScanIfNeeded() {
-        guard !didNoteInitialScan else { return }
-        didNoteInitialScan = true
-        appState.noteInitialScanCompleted()
-    }
-
     private func refreshInspection() {
         guard !isScanning else { return }
         if appState.kernelExploitRunning { return }
@@ -850,7 +843,6 @@ struct PatchHackView: View {
             DispatchQueue.main.async {
                 inspection = result
                 isScanning = false
-                noteInitialScanIfNeeded()
             }
         }
     }
@@ -862,7 +854,6 @@ struct PatchHackView: View {
                 let result = AOVPatchService.inspect()
                 DispatchQueue.main.async {
                     inspection = result
-                    noteInitialScanIfNeeded()
                     continuation.resume()
                 }
             }
@@ -1362,14 +1353,8 @@ struct PatchHackView: View {
         }
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
-            let maxTicks = 180
-            var ticks = 0
-            while appState.kernelExploitRunning && ticks < maxTicks {
-                try? await Task.sleep(nanoseconds: 250_000_000)
-                ticks += 1
-            }
-            if appState.kernelExploitRunning {
-                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+            if let waitError = await appState.waitForKernelExploitFinishIfRunning() {
+                return waitError
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
@@ -1414,13 +1399,53 @@ struct PatchHackView: View {
                 }
             }
 
-            let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
+            var (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
                 let applyResult: Result<AOVPatchOutcome, Error> = Result {
                     try AOVPatchService.apply()
                 }
                 let status = AOVPatchService.currentPayloadStatus()
                 return (applyResult, status)
             }.value
+
+            if case .failure = outcome,
+               appState.kernelExploitApplicable,
+               !appState.exploitStatus.isSuccess,
+               !appState.exploitStatus.isFailed {
+                await MainActor.run {
+                    overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
+                }
+                if let blockerMessage = await appState.prepareKernelExploitForPatchIfNeeded() {
+                    await MainActor.run {
+                        isWorking = false
+                        overlay = .error(
+                            title: language.text("patch_hack.apply_failed_title"),
+                            message: blockerMessage
+                        )
+                    }
+                    return
+                }
+                if let blockerMessage = await waitForSystemReadyIfNeeded() {
+                    await MainActor.run {
+                        isWorking = false
+                        overlay = .error(
+                            title: language.text("patch_hack.apply_failed_title"),
+                            message: blockerMessage
+                        )
+                    }
+                    return
+                }
+                await MainActor.run {
+                    overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
+                }
+                (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
+                    let applyResult: Result<AOVPatchOutcome, Error> = Result {
+                        try AOVPatchService.apply()
+                    }
+                    let status = AOVPatchService.currentPayloadStatus()
+                    return (applyResult, status)
+                }.value
+            }
+
             await MainActor.run {
                 isWorking = false
                 onlineStatus = refreshedStatus
