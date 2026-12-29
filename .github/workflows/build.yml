@@ -41,8 +41,8 @@ jobs:
       always()
       && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
       && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
-    # Intel pool is often less congested than arm64 macos-15 (Dec 2026 capacity issue).
-    runs-on: macos-15-intel
+    # MacinCloud ~$29/mo org runner (no per-minute fee). Hosted fallback: macos-15-intel.
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 90
 
     steps:
