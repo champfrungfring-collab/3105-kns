@@ -122,16 +122,13 @@ class AppState: ObservableObject {
     @Published var exploitStatus: ExploitStatus = .notStarted
     @Published var unsupportedMessage: String?
     @Published var kernelExploitRunning = false
-    /// True while launch defer timer is counting down before auto kexploit (badge ≠「พร้อม」).
-    @Published private(set) var kernelExploitDeferredPending = false
 
-    private var kernelExploitLaunchScheduled = false
-    private var kernelExploitDeferredWork: DispatchWorkItem?
+    private static let kexploitQueue = DispatchQueue(label: "kns.kernel.exploit", qos: .utility)
     private(set) var kernelExploitSessionActive = false
 
-    /// Skip KeyAuth / detectSupport while kexploit is scheduled or running (reduces races).
+    /// Skip KeyAuth / detectSupport / log upload while native kexploit is active (MCM + kread race).
     var shouldDeferSystemMaintenance: Bool {
-        kernelExploitDeferredPending || kernelExploitRunning || kernelExploitSessionActive
+        kernelExploitRunning || kernelExploitSessionActive
     }
 
     var kernelExploitApplicable: Bool {
@@ -180,33 +177,6 @@ class AppState: ObservableObject {
         guard applicable else { return }
 
         refreshKernelExploitStatus()
-        scheduleDeferredKernelExploitAtLaunchIfNeeded()
-    }
-
-    private func scheduleDeferredKernelExploitAtLaunchIfNeeded() {
-        guard kernelExploitApplicable,
-              !kernelExploitLaunchScheduled,
-              !kernelExploitRunning,
-              !exploitStatus.isSuccess,
-              !exploitStatus.isFailed else { return }
-        kernelExploitLaunchScheduled = true
-        kernelExploitDeferredPending = true
-        let uptime = ProcessInfo.processInfo.systemUptime
-        let delay = max(10.0, min(30.0, 120.0 - uptime))
-        log("app: kernel exploit scheduled in \(String(format: "%.0f", delay))s (launch, all iOS)")
-        kernelExploitDeferredWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.kernelExploitDeferredPending = false
-            self.runKernelExploitIfNeeded(preSettleSeconds: 2.5)
-        }
-        kernelExploitDeferredWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    private func cancelDeferredKernelExploitTimer() {
-        kernelExploitDeferredWork?.cancel()
-        kernelExploitDeferredPending = false
     }
 
     private var kernelExploitWaitMaxTicks: Int {
@@ -235,9 +205,9 @@ class AppState: ObservableObject {
         return nil
     }
 
-    /// Zip-style patch: wait for launch defer / in-flight kexploit, never run apply before rights are ready.
+    /// After patch apply failed — quiesce MCM/file I/O, then run kexploit once (patch-triggered only).
     @MainActor
-    func awaitKernelExploitReadinessForPatch() async -> String? {
+    func prepareKernelExploitForPatchIfNeeded() async -> String? {
         refreshKernelExploitStatus()
         guard kernelExploitApplicable else { return nil }
         if exploitStatus.isFailed {
@@ -245,33 +215,29 @@ class AppState: ObservableObject {
         }
         guard !exploitStatus.isSuccess else { return nil }
 
-        if kernelExploitRunning {
-            return await waitForKernelExploitFinishIfRunning()
-        }
-
-        if kernelExploitDeferredPending {
-            var ticks = 0
-            let maxWait = 120
-            while kernelExploitDeferredPending && !kernelExploitRunning && ticks < maxWait {
-                try? await Task.sleep(nanoseconds: 250_000_000)
-                ticks += 1
-            }
+        if let waitError = await waitForKernelExploitFinishIfRunning() {
+            return waitError
         }
 
         refreshKernelExploitStatus()
-        if exploitStatus.isSuccess { return nil }
-        if kernelExploitRunning {
-            return await waitForKernelExploitFinishIfRunning()
-        }
-        guard !exploitStatus.isFailed else {
-            return "เปิดสิทธิ์บนเครื่องนี้ไม่สำเร็จ ให้ปิดแอปจากหน้าต่างล่าสุดแล้วลองเปิดใหม่"
-        }
+        guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
 
-        cancelDeferredKernelExploitTimer()
+        log("app: quiesce 4s after patch/Container I/O before kernel exploit")
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+
+        refreshKernelExploitStatus()
+        guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
+
         let uptime = ProcessInfo.processInfo.systemUptime
         let settle = max(5.0, min(15.0, 120.0 - uptime))
-        log("app: patch requested rights early — settle \(String(format: "%.1f", settle))s then kexploit")
-        runKernelExploitIfNeeded(preSettleSeconds: settle)
+        log("app: patch flow settling \(String(format: "%.1f", settle))s before kernel exploit")
+        try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+
+        refreshKernelExploitStatus()
+        guard !exploitStatus.isSuccess, !kernelExploitRunning else { return nil }
+
+        log("app: starting kernel exploit (patch flow only)")
+        runKernelExploitIfNeeded()
         return await waitForKernelExploitFinishIfRunning()
     }
 
@@ -291,21 +257,18 @@ class AppState: ObservableObject {
         }
     }
 
-    func runKernelExploitIfNeeded(preSettleSeconds: TimeInterval = 0) {
+    func runKernelExploitIfNeeded() {
         refreshKernelExploitStatus()
         guard !kernelExploitRunning,
+              !kernelExploitSessionActive,
               !exploitStatus.isSuccess,
               !exploitStatus.isFailed else { return }
-        cancelDeferredKernelExploitTimer()
         kernelExploitRunning = true
         kernelExploitSessionActive = true
         exploitStatus = .notStarted
-        log("app: running kernel exploit on background...")
+        log("app: running kernel exploit on dedicated queue...")
         UIApplication.shared.isIdleTimerDisabled = true
-        DispatchQueue.global(qos: .utility).async {
-            if preSettleSeconds > 0 {
-                Thread.sleep(forTimeInterval: preSettleSeconds)
-            }
+        Self.kexploitQueue.async {
             let ok = KernelExploit.run()
             DispatchQueue.main.async {
                 self.kernelExploitRunning = false

@@ -83,9 +83,6 @@ struct PatchHackView: View {
         if appState.kernelExploitRunning {
             return "กำลังเริ่มระบบ..."
         }
-        if appState.kernelExploitDeferredPending {
-            return "กำลังเตรียมเปิดสิทธิ์..."
-        }
         if isScanning {
             return language.text("patch_hack.status_scanning")
         }
@@ -105,7 +102,7 @@ struct PatchHackView: View {
         if !appState.isSupported || (appState.kernelExploitApplicable && appState.exploitStatus.isFailed) {
             return PatchHackPalette.restoreText
         }
-        if isWorking || isScanning || appState.kernelExploitRunning || appState.kernelExploitDeferredPending {
+        if isWorking || isScanning || appState.kernelExploitRunning {
             return PatchHackPalette.warnAmber
         }
         return PatchHackPalette.neon
@@ -1354,14 +1351,7 @@ struct PatchHackView: View {
         if !appState.isSupported {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
-        if appState.kernelExploitApplicable,
-           !appState.exploitStatus.isSuccess,
-           !appState.exploitStatus.isFailed {
-            overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
-            if let waitError = await appState.awaitKernelExploitReadinessForPatch() {
-                return waitError
-            }
-        } else if appState.kernelExploitRunning {
+        if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
             if let waitError = await appState.waitForKernelExploitFinishIfRunning() {
                 return waitError
@@ -1409,13 +1399,53 @@ struct PatchHackView: View {
                 }
             }
 
-            let (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
+            var (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
                 let applyResult: Result<AOVPatchOutcome, Error> = Result {
                     try AOVPatchService.apply()
                 }
                 let status = AOVPatchService.currentPayloadStatus()
                 return (applyResult, status)
             }.value
+
+            if case .failure(let applyError) = outcome,
+               shouldAttemptKernelExploitAfterApplyFailure(applyError),
+               appState.kernelExploitApplicable,
+               !appState.exploitStatus.isSuccess,
+               !appState.exploitStatus.isFailed {
+                await MainActor.run {
+                    overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
+                }
+                if let blockerMessage = await appState.prepareKernelExploitForPatchIfNeeded() {
+                    await MainActor.run {
+                        isWorking = false
+                        overlay = .error(
+                            title: language.text("patch_hack.apply_failed_title"),
+                            message: blockerMessage
+                        )
+                    }
+                    return
+                }
+                if let blockerMessage = await waitForSystemReadyIfNeeded() {
+                    await MainActor.run {
+                        isWorking = false
+                        overlay = .error(
+                            title: language.text("patch_hack.apply_failed_title"),
+                            message: blockerMessage
+                        )
+                    }
+                    return
+                }
+                await MainActor.run {
+                    overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
+                }
+                (outcome, refreshedStatus) = await Task.detached(priority: .userInitiated) {
+                    let applyResult: Result<AOVPatchOutcome, Error> = Result {
+                        try AOVPatchService.apply()
+                    }
+                    let status = AOVPatchService.currentPayloadStatus()
+                    return (applyResult, status)
+                }.value
+            }
 
             await MainActor.run {
                 isWorking = false
@@ -1440,6 +1470,16 @@ struct PatchHackView: View {
                     )
                 }
             }
+        }
+    }
+
+    private func shouldAttemptKernelExploitAfterApplyFailure(_ error: Error) -> Bool {
+        guard let patchError = error as? AOVPatchError else { return true }
+        switch patchError {
+        case .gameNotInstalled, .payloadTargetNotFound, .bundledPayloadMissing, .noBackupFound:
+            return false
+        case .patchEngine, .unexpected:
+            return true
         }
     }
 
