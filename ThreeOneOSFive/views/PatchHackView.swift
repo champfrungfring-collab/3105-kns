@@ -152,7 +152,9 @@ struct PatchHackView: View {
         .preferredColorScheme(.dark)
         .tint(PatchHackPalette.neon)
         .onAppear {
-            refreshInspection()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                refreshInspection()
+            }
             onlineStatus = AOVPatchService.currentPayloadStatus()
             if onlineUpdateEnabled && !didInitialOnlineCheck {
                 didInitialOnlineCheck = true
@@ -166,7 +168,12 @@ struct PatchHackView: View {
             onlineNote = nil
         }
         .onChange(of: appState.exploitStatus) { status in
-            if status.isSuccess, !isWorking, !isScanning {
+            if status.isSuccess, !isWorking, !isScanning, !appState.kernelExploitRunning {
+                refreshInspection()
+            }
+        }
+        .onChange(of: appState.kernelExploitRunning) { running in
+            if !running, appState.exploitStatus.isSuccess, !isWorking, !isScanning {
                 refreshInspection()
             }
         }
@@ -836,6 +843,7 @@ struct PatchHackView: View {
 
     private func refreshInspection() {
         guard !isScanning else { return }
+        if appState.kernelExploitRunning { return }
         isScanning = true
         DispatchQueue.global(qos: .userInitiated).async {
             let result = AOVPatchService.inspect()
@@ -847,6 +855,7 @@ struct PatchHackView: View {
     }
 
     private func refreshInspectionAsync() async {
+        if appState.kernelExploitRunning { return }
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let result = AOVPatchService.inspect()
@@ -1351,14 +1360,14 @@ struct PatchHackView: View {
         }
         if appState.kernelExploitRunning {
             overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
-            let maxTicks = 180
+            let maxTicks = 7200
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
+                return "เริ่มระบบนานเกินกำหนด ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
             }
         }
         if appState.kernelExploitApplicable && appState.exploitStatus.isFailed {
@@ -1400,6 +1409,8 @@ struct PatchHackView: View {
             await MainActor.run {
                 overlay = .loading(language.text(useOnline ? "patch_hack.loading_patch_online" : "patch_hack.loading_patch"))
             }
+
+            try? await Task.sleep(nanoseconds: 400_000_000)
 
             if useOnline {
                 let syncResult = await AOVPatchService.syncOnlinePayload(force: false, timeout: 4.5)
