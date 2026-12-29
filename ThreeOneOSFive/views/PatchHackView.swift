@@ -834,6 +834,12 @@ struct PatchHackView: View {
         }
     }
 
+    private func notifyAutoExploitAfterFirstScanIfNeeded() {
+        guard !didNotifyAutoExploitAfterFirstScan else { return }
+        didNotifyAutoExploitAfterFirstScan = true
+        appState.notifyInitialContainerScanFinished()
+    }
+
     private func refreshInspection() {
         guard !isScanning else { return }
         isScanning = true
@@ -842,6 +848,7 @@ struct PatchHackView: View {
             DispatchQueue.main.async {
                 inspection = result
                 isScanning = false
+                notifyAutoExploitAfterFirstScanIfNeeded()
             }
         }
     }
@@ -852,6 +859,7 @@ struct PatchHackView: View {
                 let result = AOVPatchService.inspect()
                 DispatchQueue.main.async {
                     inspection = result
+                    notifyAutoExploitAfterFirstScanIfNeeded()
                     continuation.resume()
                 }
             }
@@ -1344,31 +1352,21 @@ struct PatchHackView: View {
         }
     }
 
-    /// Original zip: patch only waits for the auto-started exploit — never starts kexploit itself.
+    /// Same on every iOS (reference zip): patch only waits for auto-started exploit — never starts it.
     @MainActor
     private func waitForSystemReadyIfNeeded() async -> String? {
         if !appState.isSupported {
             return "ยังไม่รองรับเวอร์ชัน \(appState.unsupportedMessage ?? AppInfo.osVersion)"
         }
         if appState.kernelExploitRunning {
-            let major = AppInfo.versionTuple.major
-            let waitHint = major >= 27
-                ? "กำลังเปิดสิทธิ์ (Terminus)…\nอย่าปิดแอป (อาจใช้เวลา 1–5 นาที)"
-                : "กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้"
-            overlay = .loading(waitHint)
-            let maxTicks = major >= 27 ? 7200 : (major >= 26 ? 2400 : 180)
+            overlay = .loading("กำลังเปิดสิทธิ์ระบบ...\nกรุณาเปิดหน้าจอค้างไว้")
+            let maxTicks = 180
             var ticks = 0
             while appState.kernelExploitRunning && ticks < maxTicks {
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 ticks += 1
             }
             if appState.kernelExploitRunning {
-                if major >= 27 {
-                    return "เริ่มระบบนานเกิน 10 นาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
-                }
-                if major >= 26 {
-                    return "เริ่มระบบนานเกิน 5 นาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
-                }
                 return "เริ่มระบบนานเกิน 45 วินาที ให้ปิดแอปจากหน้าต่างล่าสุดแล้วเปิดใหม่"
             }
         }
