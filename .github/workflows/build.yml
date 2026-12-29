@@ -41,7 +41,8 @@ jobs:
       always()
       && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
       && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
-    runs-on: macos-15-intel
+    # Intel queue often stalls; xlarge acquires faster when billing/spend limit is set.
+    runs-on: macos-15-xlarge
     timeout-minutes: 90
 
     steps:
