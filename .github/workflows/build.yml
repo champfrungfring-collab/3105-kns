@@ -58,8 +58,19 @@ jobs:
           xcodebuild -version
           xcodebuild -project ThreeOneOSFive.xcodeproj -list
 
-      - name: Simulator smoke (device build + policy on macOS)
-        run: bash scripts/simulator_smoke.sh
+      # Policy gate without a second Debug xcodebuild (saves ~15–25 min on hosted macOS).
+      - name: Mac policy gate
+        run: |
+          swift scripts/verify_support_policy.swift
+          python3 scripts/verify_terminus_sources.py
+          python3 scripts/pc_device_session_sim.py --matrix --quiet
+
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: deriveddata-3105-${{ hashFiles('ThreeOneOSFive.xcodeproj/project.pbxproj', 'ThreeOneOSFive/**/*.swift') }}
+          restore-keys: deriveddata-3105-
 
       - name: Restore pinned AirLift native library
         run: python3 scripts/fetch_airlift.py
@@ -76,6 +87,8 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            -jobs "$(sysctl -n hw.ncpu)" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
