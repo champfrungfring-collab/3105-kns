@@ -18,6 +18,19 @@ enum ExploitSupportPolicy {
         ("27.3.1", "24C101")
     ]
 
+    static let recognizedNewerReleases: [(major: Int, minor: Int, patch: Int)] = [
+        (26, 6, 2),
+        (27, 0, 1),
+        (27, 3, 1)
+    ]
+
+    static func recognizesVersion(major: Int, minor: Int, patch: Int) -> Bool {
+        guard major >= 0, minor >= 0, patch >= 0 else { return false }
+        return recognizedNewerReleases.contains {
+            $0.major == major && $0.minor == minor && $0.patch == patch
+        }
+    }
+
     static func iOS27BetaNumber(for build: String) -> Int? {
         verifiedIOS27Builds.first { $0.build == build }?.beta
     }

@@ -50,9 +50,7 @@ struct ThreeOneOSFiveApp: App {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
                                 showOnboarding = false
                             }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                                appState.detectSupport()
-                            }
+                            appState.detectSupport()
                         }
                         .environment(\.appLanguage, language)
                         .environment(\.locale, language.locale)
@@ -149,6 +147,12 @@ class AppState: ObservableObject {
         }
 #endif
 
+        if !supported && ExploitSupportPolicy.recognizesVersion(
+            major: v.major, minor: v.minor, patch: v.patch
+        ) {
+            log("compatibility: detected iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)); version detection is recognized, but device runtime and exploit compatibility are not verified")
+        }
+
         unsupportedMessage = supported ? nil : "iOS \(AppInfo.osVersion) (\(AppInfo.osBuild))"
         if let unsupportedMessage {
             exploitStatus = .unsupported(unsupportedMessage)
@@ -173,24 +177,20 @@ class AppState: ObservableObject {
               !exploitStatus.isFailed,
               !autoRunAttempted else { return }
         autoRunAttempted = true
-        log("app: starting kernel exploit automatically (zip)")
+        log("app: starting kernel exploit automatically")
         runKernelExploitIfNeeded()
     }
 
     private func refreshKernelExploitStatus() {
         guard !kernelExploitRunning else { return }
 
-        if KernelExploit.hasSandboxAccess() {
-            if !exploitStatus.isSuccess {
-                exploitStatus = .success(method: "kexploit")
-                log("app: sandbox access already active — skip kexploit")
-            }
-            autoRunAttempted = true
-            return
-        }
-
         if KernelExploit.requiresSandboxEscape {
-            if exploitStatus.isSuccess {
+            if KernelExploit.hasSandboxAccess() {
+                if !exploitStatus.isSuccess {
+                    exploitStatus = .success(method: "kexploit")
+                    log("app: existing sandbox access is still active; skipping kernel exploit")
+                }
+            } else if exploitStatus.isSuccess {
                 exploitStatus = .notStarted
                 log("app: sandbox access is no longer active")
             }
