@@ -15,6 +15,7 @@ enum ExploitSupportPolicy {
     static let verifiedIOS16Range = "16.0–16.7.x (MHA / TrollStore)"
     static let verifiedIOS17Range = "17.0–17.7.x"
     static let verifiedIOS18Range = "18.0–18.7.1 · 18.7.2–18.7.10 (AirLift)"
+    static let verifiedIOS26Range = "26.0–26.7.x (bad_query / worse_query / AirLift)"
     static let verifiedIOS26BadQueryRange = "26.0–26.6.1"
     static let verifiedIOS26WorseQueryRange = "26.6.2–26.7.2"
     static let verifiedIOS26AirLiftFallbackRange = "26.7.3+ (AirLift)"

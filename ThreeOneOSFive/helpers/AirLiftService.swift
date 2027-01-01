@@ -54,7 +54,7 @@ final class AirLiftService: ObservableObject {
     /// True when this OS has no direct local sandbox backend and should surface
     /// AirLift pairing directly as the primary mode on Home (iOS 18.7.2–18.7.10,
     /// iOS 18.7.11+/18.8+, and iOS 26.7.3+/26.8+).
-    static var usesAirLiftHomeMode: Bool {
+    nonisolated static var usesAirLiftHomeMode: Bool {
         if SandboxAccess.needsAirLift { return true }
         let os = ProcessInfo.processInfo.operatingSystemVersion
         return ExploitSupportPolicy.supportsAirLiftFallback(

@@ -98,6 +98,8 @@
 		3105M203 /* PatchHackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M003; };
 		3105M205 /* KeyAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M005; };
 		3105M206 /* KeyAuthGateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105M006; };
+		3105Z301 /* LaunchServicesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105Z101; };
+		3105Z302 /* Pathleak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105Z102; };
 		3105T000B /* terminus_bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T000F; };
 		3105T001B /* patchfinder.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T001F; };
 		3105T002B /* krw.m in Sources */ = {isa = PBXBuildFile; fileRef = 3105T002F; };
@@ -263,6 +265,8 @@
 		3105M003 /* PatchHackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatchHackView.swift; sourceTree = "<group>"; };
 		3105M005 /* KeyAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAuthManager.swift; sourceTree = "<group>"; };
 		3105M006 /* KeyAuthGateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAuthGateView.swift; sourceTree = "<group>"; };
+		3105Z101 /* LaunchServicesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchServicesStore.swift; sourceTree = "<group>"; };
+		3105Z102 /* Pathleak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pathleak.swift; sourceTree = "<group>"; };
 		3105T000F /* terminus_bridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ThreeOneOSFive/terminus_bridge.m; sourceTree = "<group>"; };
 		3105T001F /* patchfinder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ThreeOneOSFive/kpf/patchfinder.m; sourceTree = "<group>"; };
 		3105T002F /* krw.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ThreeOneOSFive/terminus/krw/krw.m; sourceTree = "<group>"; };
@@ -435,6 +439,8 @@
 				3105B115 /* PatchPackageCodec.swift */,
 				3105B116 /* PatchKeyStore.swift */,
 				3105B117 /* PatchTransaction.swift */,
+				3105Z101 /* LaunchServicesStore.swift */,
+				3105Z102 /* Pathleak.swift */,
 				3105B118 /* DevicePatchService.swift */,
 				3105B119 /* PatchProjectLibrary.swift */,
 				3105B120 /* PatchProjectStore.swift */,
@@ -668,6 +674,8 @@
 				3105M203,
 				3105M205,
 				3105M206,
+				3105Z301,
+				3105Z302,
 				3105T000B,
 				3105T001B,
 				3105T002B,
